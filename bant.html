@@ -1,9 +1,29 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="dark">
 <head>
     <meta charset="UTF-8"/>
     <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
     <title>Steam VAC & Friends Checker</title>
+    <script>
+        // Set initial theme early to avoid flash and default to dark
+        (function() {
+            try {
+                const stored = localStorage.getItem('theme');
+                if (stored === 'light') {
+                    document.documentElement.classList.remove('dark');
+                } else {
+                    document.documentElement.classList.add('dark');
+                }
+            } catch (e) {
+                document.documentElement.classList.add('dark');
+            }
+        })();
+    </script>
+    <script>
+        // Configure Tailwind to use class-based dark mode (Tailwind CDN expects global tailwind.config)
+        window.tailwind = window.tailwind || {};
+        window.tailwind.config = { darkMode: 'class' };
+    </script>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -24,7 +44,11 @@
 
     </style>
 </head>
-<body class="min-h-screen bg-slate-50 text-slate-800">
+<body class="min-h-screen bg-slate-50 text-slate-800 dark:bg-slate-900 dark:text-slate-100">
+<button id="themeToggle" type="button" aria-label="Toggle dark mode" class="fixed top-2 right-2 z-50 inline-flex items-center justify-center w-9 h-9 rounded-full border border-slate-300 bg-white text-slate-700 shadow-sm hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700">
+  <span class="sun">☀️</span>
+  <span class="moon hidden">🌙</span>
+</button>
 <div class="max-w-4xl mx-auto p-4 sm:p-6">
     <header class="mb-6">
         <h1 class="text-2xl sm:text-3xl font-bold tracking-tight">Steam VAC & Friends Checker</h1>
@@ -33,12 +57,12 @@
             (64/32/SteamID/SteamID3). Requires a Steam Web API key.</p>
     </header>
 
-    <section class="bg-white rounded-2xl shadow-sm ring-1 ring-slate-200 p-4 sm:p-6 space-y-4">
+    <section class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm ring-1 ring-slate-200 dark:ring-slate-700 p-4 sm:p-6 space-y-4">
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <label class="flex flex-col">
                 <span class="text-sm font-medium mb-1">Steam Web API Key</span>
                 <input id="apiKey" type="password" placeholder="Your API key" autocomplete="password"
-                       class="p-1 w-full rounded-xl border-slate-300 focus:border-slate-400 focus:ring focus:ring-slate-200/60"/>
+                       class="p-1 w-full rounded-xl border text-slate-900 placeholder-slate-500 bg-white border-slate-300 focus:border-slate-400 focus:ring focus:ring-slate-200/60 dark:border-slate-600 dark:text-slate-100 dark:placeholder-slate-400 dark:bg-slate-900 dark:focus:border-slate-500 dark:focus:ring-slate-700/60"/>
                 <a href="https://steamcommunity.com/dev/apikey" target="_blank"
                    class="text-xs text-sky-700 mt-1 hover:underline">Get an API key</a>
             </label>
@@ -46,7 +70,7 @@
                 <span class="text-sm font-medium mb-1">Steam Profile (name, URL, or ID)</span>
                 <input id="profileInput" type="text"
                        placeholder="e.g. gabelogannewell, https://steamcommunity.com/id/yourname, 76561198000000000, [U:1:123456], STEAM_1:1:123456"
-                       class="p-1 w-full rounded-xl border-slate-300 focus:border-slate-400 focus:ring focus:ring-slate-200/60"/>
+                       class="p-1 w-full rounded-xl border text-slate-900 placeholder-slate-500 bg-white border-slate-300 focus:border-slate-400 focus:ring focus:ring-slate-200/60 dark:border-slate-600 dark:text-slate-100 dark:placeholder-slate-400 dark:bg-slate-900 dark:focus:border-slate-500 dark:focus:ring-slate-700/60"/>
             </label>
             <div class="flex flex-col" style="max-width: fit-content">
                 <button id="checkBtn"
@@ -57,10 +81,10 @@
             </div>
         </div>
 
-        <div id="status" class="text-sm text-slate-700">—</div>
+        <div id="status" class="text-sm text-slate-700 dark:text-slate-300">—</div>
     </section>
 
-    <section class="mt-6 bg-white rounded-2xl shadow-sm ring-1 ring-slate-200 p-4 sm:p-6">
+    <section class="mt-6 bg-white dark:bg-slate-800 rounded-2xl shadow-sm ring-1 ring-slate-200 dark:ring-slate-700 p-4 sm:p-6">
         <h2 id="persona" class="friend-name block text-lg font-semibold truncate hover:underline">Account Summary</h2>
         <div id="resolvedId" class="text-xs text-slate-500 friend-id mt-0.5 mb-3">—</div>
         <dl class="grid grid-cols-2 gap-3 text-sm">
@@ -83,23 +107,23 @@
         </dl>
     </section>
 
-    <section class="mt-6 bg-white rounded-2xl shadow-sm ring-1 ring-slate-200 p-0">
+    <section class="mt-6 bg-white dark:bg-slate-800 rounded-2xl shadow-sm ring-1 ring-slate-200 dark:ring-slate-700 p-0">
         <div class="px-4 sm:px-6 py-4 flex items-center justify-between">
             <h2 class="text-lg font-semibold">Friends List</h2>
             <div id="listSummary" class="text-sm text-slate-500"></div>
         </div>
         <div class="px-4 sm:px-6">
             <div class="flex flex-wrap gap-2 text-sm">
-                <button data-filter="all" class="filter-btn px-3 py-1.5 rounded-lg ring-1 ring-slate-200 bg-slate-100">
+                <button data-filter="all" class="filter-btn px-3 py-1.5 rounded-lg ring-1 ring-slate-200 text-slate-700 dark:text-slate-200 bg-slate-200 text-slate-900 dark:bg-slate-700 dark:text-slate-100">
                     All
                 </button>
-                <button data-filter="vac" class="filter-btn px-3 py-1.5 rounded-lg ring-1 ring-slate-200">VAC-banned
+                <button data-filter="vac" class="filter-btn px-3 py-1.5 rounded-lg ring-1 ring-slate-200 text-slate-700 dark:text-slate-200">VAC-banned
                 </button>
-                <button data-filter="clean" class="filter-btn px-3 py-1.5 rounded-lg ring-1 ring-slate-200">No VAC ban
+                <button data-filter="clean" class="filter-btn px-3 py-1.5 rounded-lg ring-1 ring-slate-200 text-slate-700 dark:text-slate-200">No VAC ban
                 </button>
             </div>
         </div>
-        <ul id="friendsList" class="divide-y divide-slate-100 min-h-6"></ul>
+        <ul id="friendsList" class="divide-y divide-slate-100 dark:divide-slate-700 min-h-6"></ul>
     </section>
 </div>
 
@@ -120,6 +144,36 @@
 </template>
 
 <script>
+    // Theme toggle logic
+    (function () {
+        const btn = document.getElementById('themeToggle');
+        if (!btn) return;
+        function isDark() { return document.documentElement.classList.contains('dark'); }
+        function updateIcon() {
+            const sun = btn.querySelector('.sun');
+            const moon = btn.querySelector('.moon');
+            if (isDark()) {
+                sun && sun.classList.remove('hidden');
+                moon && moon.classList.add('hidden');
+                btn.setAttribute('aria-pressed', 'true');
+                btn.title = 'Switch to light mode';
+            } else {
+                sun && sun.classList.add('hidden');
+                moon && moon.classList.remove('hidden');
+                btn.setAttribute('aria-pressed', 'false');
+                btn.title = 'Switch to dark mode';
+            }
+        }
+        btn.addEventListener('click', () => {
+            const wasDark = isDark();
+            document.documentElement.classList.toggle('dark', !wasDark);
+            try { localStorage.setItem('theme', wasDark ? 'light' : 'dark'); } catch (e) {}
+            updateIcon();
+        });
+        // Initialize correct icon state on load
+        updateIcon();
+    })();
+
     const API_BASE = "https://api.steampowered.com";
     const STEAMID64_BASE = 76561197960265728n;
 
@@ -191,7 +245,7 @@
             if (!btn) {
                 btn = document.createElement('button');
                 btn.dataset.filter = filter;
-                btn.className = 'filter-btn px-3 py-1.5 rounded-lg ring-1 ring-slate-200';
+                btn.className = 'filter-btn px-3 py-1.5 rounded-lg ring-1 ring-slate-200 text-slate-700 dark:text-slate-200';
                 btn.textContent = label;
                 container.appendChild(btn);
             }
@@ -206,7 +260,13 @@
         const filterButtons = container.querySelectorAll('.filter-btn');
 
         function applyFilter(filter) {
-            filterButtons.forEach(b => b.classList.toggle('bg-slate-100', b.dataset.filter === filter));
+            // update button selected state with accessible contrast in both themes
+            filterButtons.forEach(b => {
+                b.classList.remove('bg-slate-100', 'bg-slate-200', 'dark:bg-slate-700', 'text-slate-900', 'dark:text-slate-100');
+                if (b.dataset.filter === filter) {
+                    b.classList.add('bg-slate-200', 'text-slate-900', 'dark:bg-slate-700', 'dark:text-slate-100');
+                }
+            });
             for (const li of els.friendsList.children) {
                 const isVac = li.dataset.vac === 'true';
                 const isGame = li.dataset.game === 'true';
@@ -232,7 +292,7 @@
 
         // default highlight "All"
         const initial = container.querySelector('button[data-filter="all"]');
-        if (initial) initial.classList.add('bg-slate-100');
+        if (initial) initial.classList.add('bg-slate-200', 'text-slate-900', 'dark:bg-slate-700', 'dark:text-slate-100');
 
         filterButtons.forEach(btn => btn.addEventListener('click', () => applyFilter(btn.dataset.filter)));
     })();
