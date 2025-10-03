@@ -20,9 +20,8 @@
         })();
     </script>
     <script>
-        // Configure Tailwind to use class-based dark mode (Tailwind CDN expects global tailwind.config)
-        window.tailwind = window.tailwind || {};
-        window.tailwind.config = { darkMode: 'class' };
+        // Configure Tailwind before it loads
+        tailwind = { config: { darkMode: 'class' } };
     </script>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
