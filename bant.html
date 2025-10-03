@@ -165,8 +165,13 @@
         }
         btn.addEventListener('click', () => {
             const wasDark = isDark();
-            document.documentElement.classList.toggle('dark', !wasDark);
-            try { localStorage.setItem('theme', wasDark ? 'light' : 'dark'); } catch (e) {}
+            if (wasDark) {
+                document.documentElement.classList.remove('dark');
+                try { localStorage.setItem('theme', 'light'); } catch (e) {}
+            } else {
+                document.documentElement.classList.add('dark');
+                try { localStorage.setItem('theme', 'dark'); } catch (e) {}
+            }
             updateIcon();
         });
         // Initialize correct icon state on load
