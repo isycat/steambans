@@ -1,0 +1,14 @@
+spring:
+  application:
+    name: steambans
+
+server:
+  port: 8080
+
+steam:
+  api:
+    key: ${STEAM_API_KEY:}
+
+logging:
+  level:
+    com.isycat.steambans: INFO
