@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>Steam VAC & Friends Checker</title>
+    <script>
+        // Set initial theme early to avoid flash and default to dark
+        (function() {
+            try {
+                const stored = localStorage.getItem('theme');
+                if (stored === 'light') {
+                    document.documentElement.classList.remove('dark');
+                } else {
+                    document.documentElement.classList.add('dark');
+                }
+            } catch (e) {
+                document.documentElement.classList.add('dark');
+            }
+        })();
+    </script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        // Configure Tailwind AFTER it loads
+        window.tailwind.config = { darkMode: 'class' };
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --ring: 0 0% 100%;
+        }
+
+        html, body {
+            height: 100%;
+            font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji", "Segoe UI Emoji";
+        }
+
+        .badge {
+            @apply inline-flex items-center px-2 py-0.5 text-xs font-medium rounded-full;
+        }
+
+    </style>
+</head>
+<body class="min-h-screen bg-slate-50 text-slate-800 dark:bg-slate-900 dark:text-slate-100">
+<button id="themeToggle" type="button" aria-label="Toggle dark mode" class="fixed top-2 right-2 z-50 inline-flex items-center justify-center w-9 h-9 rounded-full border border-slate-300 bg-white text-slate-700 shadow-sm hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700">
+  <span class="sun">☀️</span>
+  <span class="moon hidden">🌙</span>
+</button>
+<div class="max-w-4xl mx-auto p-4 sm:p-6">
+    <header class="mb-6">
+        <h1 class="text-2xl sm:text-3xl font-bold tracking-tight">Steam VAC & Friends Checker</h1>
+        <p class="text-sm text-slate-600 mt-1">Enter a Steam profile <span class="font-medium">vanity name</span>, a
+            full <span class="font-medium">profile URL</span>, or a <span class="font-medium">Steam ID</span>
+            (64/32/SteamID/SteamID3).</p>
+    </header>
+
+    <section class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm ring-1 ring-slate-200 dark:ring-slate-700 p-4 sm:p-6 space-y-4">
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <label class="flex flex-col">
+                <span class="text-sm font-medium mb-1">Steam Profile (name, URL, or ID)</span>
+                <input id="profileInput" type="text"
+                       placeholder="e.g. gabelogannewell, https://steamcommunity.com/id/yourname, 76561198000000000, [U:1:123456], STEAM_1:1:123456"
+                       class="p-1 w-full rounded-xl border text-slate-900 placeholder-slate-500 bg-white border-slate-300 focus:border-slate-400 focus:ring focus:ring-slate-200/60 dark:border-slate-600 dark:text-slate-100 dark:placeholder-slate-400 dark:bg-slate-900 dark:focus:border-slate-500 dark:focus:ring-slate-700/60"/>
+            </label>
+            <div class="flex flex-col" style="max-width: fit-content">
+                <button id="checkBtn"
+                        style="max-width: fit-content"
+                        class="px-4 py-2.5 rounded-xl bg-slate-900 text-white font-medium hover:bg-slate-800 active:scale-[.99] disabled:opacity-50 disabled:cursor-not-allowed">
+                    Check
+                </button>
+            </div>
+        </div>
+
+        <div id="status" class="text-sm text-slate-700 dark:text-slate-300">—</div>
+    </section>
+
+    <section class="mt-6 bg-white dark:bg-slate-800 rounded-2xl shadow-sm ring-1 ring-slate-200 dark:ring-slate-700 p-4 sm:p-6">
+        <h2 id="persona" class="friend-name block text-lg font-semibold truncate hover:underline">Account Summary</h2>
+        <div id="resolvedId" class="text-xs text-slate-500 friend-id mt-0.5 mb-3">—</div>
+        <dl class="grid grid-cols-2 gap-3 text-sm">
+            <div>
+                <dt class="text-slate-500">VAC Status</dt>
+                <dd id="vacStatus">—</dd>
+            </div>
+            <div>
+                <dt class="text-slate-500">Total VAC Bans</dt>
+                <dd id="vacCount">—</dd>
+            </div>
+            <div>
+                <dt class="text-slate-500">Friends</dt>
+                <dd id="friendCount">—</dd>
+            </div>
+            <div>
+                <dt class="text-slate-500">Friends VAC-Banned</dt>
+                <dd id="friendVacCount">—</dd>
+            </div>
+        </dl>
+    </section>
+
+    <section class="mt-6 bg-white dark:bg-slate-800 rounded-2xl shadow-sm ring-1 ring-slate-200 dark:ring-slate-700 p-0">
+        <div class="px-4 sm:px-6 py-4 flex items-center justify-between">
+            <h2 class="text-lg font-semibold">Friends List</h2>
+            <div id="listSummary" class="text-sm text-slate-500"></div>
+        </div>
+        <div class="px-4 sm:px-6">
+            <div class="flex flex-wrap gap-2 text-sm">
+                <button data-filter="all" class="filter-btn px-3 py-1.5 rounded-lg ring-1 ring-slate-200 text-slate-700 dark:text-slate-200 bg-slate-200 text-slate-900 dark:bg-slate-700 dark:text-slate-100">
+                    All
+                </button>
+                <button data-filter="vac" class="filter-btn px-3 py-1.5 rounded-lg ring-1 ring-slate-200 text-slate-700 dark:text-slate-200">VAC-banned
+                </button>
+                <button data-filter="clean" class="filter-btn px-3 py-1.5 rounded-lg ring-1 ring-slate-200 text-slate-700 dark:text-slate-200">No VAC ban
+                </button>
+            </div>
+        </div>
+        <ul id="friendsList" class="divide-y divide-slate-100 dark:divide-slate-700 min-h-6"></ul>
+    </section>
+</div>
+
+<template id="friendItemTpl">
+    <li class="p-4 sm:p-5 flex items-center justify-between gap-4">
+        <div class="min-w-0">
+            <a class="friend-name block font-medium truncate hover:underline" target="_blank"
+               rel="noopener noreferrer"></a>
+            <div class="text-xs text-slate-500 friend-id mt-0.5"></div>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+            <span class="badge vac-badge hidden bg-rose-100 text-rose-700 ring-1 ring-rose-200">VAC</span>
+            <span class="badge game-badge hidden bg-amber-100 text-amber-700 ring-1 ring-amber-200"
+                  title="Game ban present">Game Ban</span>
+            <span class="badge clean-badge hidden bg-emerald-100 text-emerald-700 ring-1 ring-emerald-200">Clean</span>
+        </div>
+    </li>
+</template>
+
+<script>
+    // Theme toggle logic
+    (function () {
+        const btn = document.getElementById('themeToggle');
+        if (!btn) return;
+        function isDark() { return document.documentElement.classList.contains('dark'); }
+        function updateIcon() {
+            const sun = btn.querySelector('.sun');
+            const moon = btn.querySelector('.moon');
+            if (isDark()) {
+                sun && sun.classList.remove('hidden');
+                moon && moon.classList.add('hidden');
+                btn.setAttribute('aria-pressed', 'true');
+                btn.title = 'Switch to light mode';
+            } else {
+                sun && sun.classList.add('hidden');
+                moon && moon.classList.remove('hidden');
+                btn.setAttribute('aria-pressed', 'false');
+                btn.title = 'Switch to dark mode';
+            }
+        }
+        btn.addEventListener('click', () => {
+            const wasDark = isDark();
+            document.documentElement.classList.toggle('dark', !wasDark);
+            try { localStorage.setItem('theme', wasDark ? 'light' : 'dark'); } catch (e) {}
+            updateIcon();
+        });
+        // Initialize correct icon state on load
+        updateIcon();
+    })();
+
+    const API_BASE = "/steamapi";
+    const STEAMID64_BASE = 76561197960265728n;
+
+    const els = {
+        input: document.getElementById('profileInput'),
+        checkBtn: document.getElementById('checkBtn'),
+        status: document.getElementById('status'),
+        resolvedId: document.getElementById('resolvedId'),
+        persona: document.getElementById('persona'),
+        vacStatus: document.getElementById('vacStatus'),
+        vacCount: document.getElementById('vacCount'),
+        friendCount: document.getElementById('friendCount'),
+        friendVacCount: document.getElementById('friendVacCount'),
+        friendsList: document.getElementById('friendsList'),
+        listSummary: document.getElementById('listSummary'),
+    };
+
+    // --- Add/ensure filter buttons, wire logic ---
+    (function setupFilters() {
+        const container = document.querySelector('.flex.flex-wrap.gap-2.text-sm');
+        if (!container) return;
+
+        const ensureBtn = (filter, label) => {
+            let btn = container.querySelector(`button[data-filter="${filter}"]`);
+            if (!btn) {
+                btn = document.createElement('button');
+                btn.dataset.filter = filter;
+                btn.className = 'filter-btn px-3 py-1.5 rounded-lg ring-1 ring-slate-200 text-slate-700 dark:text-slate-200';
+                btn.textContent = label;
+                container.appendChild(btn);
+            }
+            return btn;
+        };
+
+        ensureBtn('game', 'Game-banned');
+        ensureBtn('any', 'Any bans');
+        const cleanBtn = ensureBtn('clean', 'No bans');
+        if (cleanBtn.textContent.toLowerCase().includes('vac')) cleanBtn.textContent = 'No bans';
+
+        const filterButtons = container.querySelectorAll('.filter-btn');
+
+        function applyFilter(filter) {
+            // update button selected state with accessible contrast in both themes
+            filterButtons.forEach(b => {
+                b.classList.remove('bg-slate-100', 'bg-slate-200', 'dark:bg-slate-700', 'text-slate-900', 'dark:text-slate-100');
+                if (b.dataset.filter === filter) {
+                    b.classList.add('bg-slate-200', 'text-slate-900', 'dark:bg-slate-700', 'dark:text-slate-100');
+                }
+            });
+            for (const li of els.friendsList.children) {
+                const isVac = li.dataset.vac === 'true';
+                const isGame = li.dataset.game === 'true';
+                switch (filter) {
+                    case 'all':
+                        li.classList.remove('hidden');
+                        break;
+                    case 'vac':
+                        li.classList.toggle('hidden', !isVac);
+                        break;
+                    case 'game':
+                        li.classList.toggle('hidden', !isGame);
+                        break;
+                    case 'any':
+                        li.classList.toggle('hidden', !(isVac || isGame));
+                        break;
+                    case 'clean':
+                        li.classList.toggle('hidden', (isVac || isGame));
+                        break;
+                }
+            }
+        }
+
+        // default highlight "All"
+        const initial = container.querySelector('button[data-filter="all"]');
+        if (initial) initial.classList.add('bg-slate-200', 'text-slate-900', 'dark:bg-slate-700', 'dark:text-slate-100');
+
+        filterButtons.forEach(btn => btn.addEventListener('click', () => applyFilter(btn.dataset.filter)));
+    })();
+
+    function setStatus(msg, kind = 'info') {
+        const colors = {info: 'text-slate-700', warn: 'text-amber-700', error: 'text-rose-700'};
+        els.status.className = `text-sm ${colors[kind] || colors.info}`;
+        els.status.textContent = msg;
+    }
+
+    function parseSteamInput(raw) {
+        const str = (raw || '').trim();
+        if (!str) throw new Error('Please enter a Steam profile name, URL, or ID.');
+
+        // URL form
+        try {
+            const u = new URL(str);
+            if (u.hostname.includes('steamcommunity.com')) {
+                const parts = u.pathname.split('/').filter(Boolean);
+                const kind = parts[0];
+                const value = parts[1];
+                if (kind === 'profiles' && /^\d{17}$/.test(value)) {
+                    return {type: 'steamid64', value};
+                }
+                if (kind === 'id' && value) {
+                    return {type: 'vanity', value};
+                }
+            }
+        } catch {
+        }
+
+        // SteamID64
+        if (/^\d{17}$/.test(str)) return {type: 'steamid64', value: str};
+
+        // Plain numeric (accountID)
+        if (/^\d{1,10}$/.test(str)) {
+            const acc = BigInt(str);
+            return {type: 'steamid64', value: (acc + STEAMID64_BASE).toString()};
+        }
+
+        // SteamID3 [U:1:Z] or U:1:Z
+        let m = str.match(/^\[?U:1:(\d+)\]?$/i);
+        if (m) {
+            const acc = BigInt(m[1]);
+            return {type: 'steamid64', value: (acc + STEAMID64_BASE).toString()};
+        }
+
+        // Generic SteamID3: X:Y:Z or [X:Y:Z]
+        m = str.match(/^\[?([A-Za-z]):([0-5]):(\d+)\]?$/);
+        if (m) {
+            const Y = BigInt(m[2]);
+            const Z = BigInt(m[3]);
+            const id64 = Z * 2n + Y + STEAMID64_BASE;
+            return {type: 'steamid64', value: id64.toString()};
+        }
+
+        // Legacy: STEAM_X:Y:Z
+        m = str.match(/^STEAM_([0-5]):([01]):(\d+)$/i);
+        if (m) {
+            const Y = BigInt(m[2]);
+            const Z = BigInt(m[3]);
+            const id64 = Z * 2n + Y + STEAMID64_BASE;
+            return {type: 'steamid64', value: id64.toString()};
+        }
+
+        return {type: 'vanity', value: str};
+    }
+
+    async function api(path, params, {signal} = {}) {
+        const url = new URL(window.location.origin + API_BASE + path);
+        for (const [k, v] of Object.entries(params || {})) url.searchParams.set(k, v);
+        const res = await fetch(url.toString(), {signal, headers: {'Accept': 'application/json'}});
+        if (!res.ok) throw new Error(`API error ${res.status}: ${await res.text()}`);
+        return res.json();
+    }
+
+    async function resolveToSteamId64(input, {signal} = {}) {
+        const parsed = parseSteamInput(input);
+        if (parsed.type === 'steamid64') return parsed.value;
+        const data = await api('/ISteamUser/ResolveVanityURL/v0001/', {vanityurl: parsed.value}, {signal});
+        if (data && data.response && data.response.success === 1 && data.response.steamid) return data.response.steamid;
+        throw new Error('Could not resolve vanity URL/name to a SteamID64.');
+    }
+
+    function chunk(arr, size) {
+        const out = [];
+        for (let i = 0; i < arr.length; i += size) out.push(arr.slice(i, i + size));
+        return out;
+    }
+
+    function renderSummary({id64, persona, vacBans, vacBanned, friendCount, friendVacCount, friendGameCount}) {
+        els.resolvedId.textContent = id64 || '—';
+        els.persona.textContent = persona || '—';
+        els.vacStatus.innerHTML = vacBanned
+            ? '<span class="badge bg-rose-100 text-rose-700 ring-1 ring-rose-200">VAC Banned</span>'
+            : '<span class="badge bg-emerald-100 text-emerald-700 ring-1 ring-emerald-200">No VAC Ban</span>';
+        els.vacCount.textContent = typeof vacBans === 'number' ? String(vacBans) : '—';
+        els.friendCount.textContent = typeof friendCount === 'number' ? String(friendCount) : '—';
+        if (typeof friendVacCount === 'number') {
+            const g = (typeof friendGameCount === 'number') ? friendGameCount : 0;
+            els.friendVacCount.textContent = `${friendVacCount} (${g})`;
+        } else {
+            els.friendVacCount.textContent = '—';
+        }
+    }
+
+    function renderFriendsList(friends) {
+        els.friendsList.innerHTML = '';
+        const tpl = document.getElementById('friendItemTpl');
+        for (let i = 0; i < friends.length; i++) {
+            const f = friends[i];
+            const li = tpl.content.firstElementChild.cloneNode(true);
+            li.dataset.vac = f.vacBanned ? 'true' : 'false';
+            li.dataset.game = f.gameBanned ? 'true' : 'false';
+            const a = li.querySelector('.friend-name');
+            a.textContent = f.personaName || '(unknown)';
+            a.href = f.profileUrl || ('https://steamcommunity.com/profiles/' + f.steamid);
+            li.querySelector('.friend-id').textContent = f.steamid;
+            const vac = li.querySelector('.vac-badge');
+            const game = li.querySelector('.game-badge');
+            const clean = li.querySelector('.clean-badge');
+            if (f.vacBanned) vac.classList.remove('hidden');
+            if (f.gameBanned) game.classList.remove('hidden');
+            if (!f.vacBanned && !f.gameBanned) clean.classList.remove('hidden');
+            els.friendsList.appendChild(li);
+        }
+        els.listSummary.textContent = friends.length + ' friends listed';
+    }
+
+    async function handleCheck() {
+        els.checkBtn.disabled = true;
+        setStatus('Resolving profile…');
+        try {
+            const id64 = await resolveToSteamId64(els.input.value);
+            setStatus('Fetching account details…');
+
+            const sum = await api('/ISteamUser/GetPlayerSummaries/v2/', {steamids: id64});
+            const player = (sum && sum.response && sum.response.players && sum.response.players[0]) || {};
+            const persona = player.personaname || '(unknown)';
+
+            const bansSelf = await api('/ISteamUser/GetPlayerBans/v1/', {steamids: id64});
+            const bSelf = (bansSelf && bansSelf.players && bansSelf.players[0]) || {};
+            const vacBanned = !!bSelf.VACBanned;
+            const vacBans = Number(bSelf.NumberOfVACBans || 0);
+
+            setStatus('Loading friends list…');
+            let friendIds = [];
+            try {
+                const friendsRes = await api('/ISteamUser/GetFriendList/v1/', {steamid: id64, relationship: 'friend'});
+                const raw = friendsRes && friendsRes.friendslist && friendsRes.friendslist.friends;
+                friendIds = Array.isArray(raw) ? raw.map(f => f.steamid) : [];
+            } catch (e) {
+                friendIds = [];
+                console.warn(e);
+            }
+
+            const friendCount = friendIds.length;
+
+            if (friendIds.length === 0) {
+                renderSummary({id64, persona, vacBans, vacBanned, friendCount, friendVacCount: 0, friendGameCount: 0});
+                setStatus('No friends found or friends list is private.');
+                renderFriendsList([]);
+                els.checkBtn.disabled = false;
+                return;
+            }
+
+            setStatus(`Fetching ${friendIds.length} friends (summaries & bans)…`);
+            const chunks = chunk(friendIds, 100);
+
+            const allSummaries = [];
+            for (let i = 0; i < chunks.length; i++) {
+                const ids = chunks[i];
+                const data = await api('/ISteamUser/GetPlayerSummaries/v2/', {steamids: ids.join(',')});
+                const players = (data && data.response && data.response.players) || [];
+                for (let j = 0; j < players.length; j++) allSummaries.push(players[j]);
+            }
+
+            const allBans = [];
+            for (let i = 0; i < chunks.length; i++) {
+                const ids = chunks[i];
+                const data = await api('/ISteamUser/GetPlayerBans/v1/', {steamids: ids.join(',')});
+                const players = (data && data.players) || [];
+                for (let j = 0; j < players.length; j++) allBans.push(players[j]);
+            }
+
+            const bansById = new Map();
+            for (let i = 0; i < allBans.length; i++) bansById.set(allBans[i].SteamId, allBans[i]);
+            const byIdSummary = new Map();
+            for (let i = 0; i < allSummaries.length; i++) byIdSummary.set(allSummaries[i].steamid, allSummaries[i]);
+
+            let friends = friendIds.map(id => {
+                const s = byIdSummary.get(id) || {};
+                const b = bansById.get(id) || {};
+                return {
+                    steamid: id,
+                    personaName: s.personaname || '(unknown)',
+                    profileUrl: s.profileurl || ('https://steamcommunity.com/profiles/' + id),
+                    vacBanned: !!b.VACBanned,
+                    gameBanned: (b.NumberOfGameBans || 0) > 0,
+                };
+            });
+
+            // Sort: VAC-banned → Game-banned → Clean; A→Z within each
+            friends.sort(function (a, b) {
+                if (a.vacBanned !== b.vacBanned) return a.vacBanned ? -1 : 1;
+                if (a.gameBanned !== b.gameBanned) return a.gameBanned ? -1 : 1;
+                return a.personaName.localeCompare(b.personaName, undefined, {sensitivity: 'base'});
+            });
+
+            const friendVacCount = friends.filter(f => f.vacBanned).length;
+            const friendGameCount = friends.filter(f => f.gameBanned).length;
+
+            renderSummary({id64, persona, vacBans, vacBanned, friendCount, friendVacCount, friendGameCount});
+            renderFriendsList(friends);
+            setStatus('Done.');
+        } catch (err) {
+            console.error(err);
+            setStatus(err && err.message ? err.message : 'Something went wrong.', 'error');
+        } finally {
+            els.checkBtn.disabled = false;
+        }
+    }
+
+    els.checkBtn.addEventListener('click', handleCheck);
+    els.input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') handleCheck();
+    });
+</script>
+
+
+</body>
+</html>
