@@ -40,11 +40,11 @@ tasks.withType<Test> {
 }
 
 jib {
-    from {
-        image = "eclipse-temurin:17-jre"
-    }
     to {
-        image = "steambans"
+        image = "europe-west1-docker.pkg.dev/steambans/steambans/steambans"
+        credHelper {
+            helper = "gcloud"
+        }
         tags = setOf("latest", version.toString())
     }
     container {
