@@ -372,7 +372,7 @@
             // Issue #13: Main text uses deep links (no page refresh)
             const a = li.querySelector('.friend-name');
             a.textContent = f.personaName || '(unknown)';
-            a.href = '#';
+            a.href = window.location.pathname === '/' + f.steamid ? '#' : '/' + f.steamid;
             a.dataset.steamid = f.steamid;
             a.addEventListener('click', (e) => {
                 e.preventDefault();
