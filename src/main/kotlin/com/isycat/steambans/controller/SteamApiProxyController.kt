@@ -1,5 +1,6 @@
 package com.isycat.steambans.controller
 
+import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
@@ -14,6 +15,8 @@ import org.springframework.web.util.UriComponentsBuilder
 class SteamApiProxyController(
     @Value("\${steam.api.key}") private val steamApiKey: String
 ) {
+    private val logger = LoggerFactory.getLogger(SteamApiProxyController::class.java)
+
     private val restTemplate = RestTemplate()
     private val steamApiBase = "https://api.steampowered.com"
 
@@ -24,17 +27,17 @@ class SteamApiProxyController(
     ): ResponseEntity<String> {
         // Extract the path after /steamapi
         val apiPath = fullPath.removePrefix("/steamapi")
-        
+
         // Build the Steam API URL with the API key and all query parameters
         val uriBuilder = UriComponentsBuilder.fromHttpUrl("$steamApiBase$apiPath")
             .queryParam("key", steamApiKey)
-        
+
         params.forEach { (key, value) ->
             uriBuilder.queryParam(key, value)
         }
-        
+
         val url = uriBuilder.toUriString()
-        
+
         return try {
             val response = restTemplate.getForEntity(url, String::class.java)
             ResponseEntity
@@ -46,10 +49,12 @@ class SteamApiProxyController(
                 .status(e.statusCode)
                 .body(e.responseBodyAsString)
         } catch (e: HttpServerErrorException) {
+            logger.error("Internal error ${e.statusCode}", e)
             ResponseEntity
                 .status(e.statusCode)
                 .body(e.responseBodyAsString)
         } catch (e: Exception) {
+            logger.error("Unknown internal error ${HttpStatus.INTERNAL_SERVER_ERROR}", e)
             ResponseEntity
                 .status(HttpStatus.INTERNAL_SERVER_ERROR)
                 .body("Error proxying request: ${e.message}")
