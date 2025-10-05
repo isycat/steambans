@@ -57,20 +57,20 @@
     </header>
 
     <section class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm ring-1 ring-slate-200 dark:ring-slate-700 p-4 sm:p-6 space-y-4">
-        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <label class="flex flex-col">
-                <span class="text-sm font-medium mb-1">Steam Profile (name, URL, or ID)</span>
-                <input id="profileInput" type="text"
-                       placeholder="e.g. gabelogannewell, https://steamcommunity.com/id/yourname, 76561198000000000, [U:1:123456], STEAM_1:1:123456"
-                       class="p-1 w-full rounded-xl border text-slate-900 placeholder-slate-500 bg-white border-slate-300 focus:border-slate-400 focus:ring focus:ring-slate-200/60 dark:border-slate-600 dark:text-slate-100 dark:placeholder-slate-400 dark:bg-slate-900 dark:focus:border-slate-500 dark:focus:ring-slate-700/60"/>
+        <div>
+            <label class="block">
+                <span class="text-sm font-medium mb-1 block">Steam Profile (name, URL, or ID)</span>
+                <div class="flex gap-2">
+                    <input id="profileInput" type="text"
+                           placeholder="e.g. gabelogannewell, https://steamcommunity.com/id/yourname, 76561198000000000, [U:1:123456], STEAM_1:1:123456"
+                           class="flex-1 px-3 h-10 rounded-xl border text-slate-900 placeholder-slate-500 bg-white border-slate-300 focus:border-slate-400 focus:ring focus:ring-slate-200/60 dark:border-slate-600 dark:text-slate-100 dark:placeholder-slate-400 dark:bg-slate-900 dark:focus:border-slate-500 dark:focus:ring-slate-700/60"/>
+                    <button id="checkBtn"
+                            class="h-10 px-5 text-sm font-medium text-gray-900 focus:outline-none bg-white rounded-lg border border-gray-200 hover:bg-gray-100 hover:text-blue-700 focus:z-10 focus:ring-4 focus:ring-gray-100 dark:focus:ring-gray-700 dark:bg-gray-800 dark:text-gray-400 dark:border-gray-600 dark:hover:text-white dark:hover:bg-gray-700"
+                    >
+                        Check
+                    </button>
+                </div>
             </label>
-            <div class="flex flex-col" style="max-width: fit-content">
-                <button id="checkBtn"
-                        style="max-width: fit-content"
-                        class="px-4 py-2.5 rounded-xl bg-slate-900 text-white font-medium hover:bg-slate-800 active:scale-[.99] disabled:opacity-50 disabled:cursor-not-allowed">
-                    Check
-                </button>
-            </div>
         </div>
 
         <div id="status" class="text-sm text-slate-700 dark:text-slate-300">—</div>
