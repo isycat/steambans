@@ -324,14 +324,21 @@
         return out;
     }
 
-    function renderSummary({id64, persona, vacBans, vacBanned, friendCount, friendVacCount, friendGameCount, timeCreated}) {
+    function renderSummary({id64, persona, vacBans, vacBanned, friendCount, friendVacCount, friendGameCount, timeCreated, daysSinceLastBan}) {
         // Issue #16: Make persona heading link to Steam profile
         els.persona.textContent = persona || '—';
         els.persona.href = id64 ? `https://steamcommunity.com/profiles/${id64}` : '#';
         
         // Issue #15: Merge VAC Status with ban count
         if (vacBanned) {
-            const banText = vacBans > 0 ? ` (${vacBans} previous)` : '';
+            let banText = '';
+            if (vacBans > 0) {
+                banText = ` (${vacBans} previous`;
+                if (daysSinceLastBan > 0) {
+                    banText += `, ${daysSinceLastBan} days ago`;
+                }
+                banText += ')';
+            }
             els.vacStatus.innerHTML = `<span class="badge bg-rose-100 text-rose-700 ring-1 ring-rose-200">VAC Banned${banText}</span>`;
         } else {
             els.vacStatus.innerHTML = '<span class="badge bg-emerald-100 text-emerald-700 ring-1 ring-emerald-200">No VAC Ban</span>';
@@ -412,6 +419,7 @@
             const bSelf = (bansSelf && bansSelf.players && bansSelf.players[0]) || {};
             const vacBanned = !!bSelf.VACBanned;
             const vacBans = Number(bSelf.NumberOfVACBans || 0);
+            const daysSinceLastBan = Number(bSelf.DaysSinceLastBan || 0);
 
             setStatus('Loading friends list…');
             let friendIds = [];
@@ -427,7 +435,7 @@
             const friendCount = friendIds.length;
 
             if (friendIds.length === 0) {
-                renderSummary({id64, persona, vacBans, vacBanned, friendCount, friendVacCount: 0, friendGameCount: 0, timeCreated});
+                renderSummary({id64, persona, vacBans, vacBanned, friendCount, friendVacCount: 0, friendGameCount: 0, timeCreated, daysSinceLastBan});
                 setStatus('No friends found or friends list is private.');
                 renderFriendsList([]);
                 els.checkBtn.disabled = false;
@@ -480,7 +488,7 @@
             const friendVacCount = friends.filter(f => f.vacBanned).length;
             const friendGameCount = friends.filter(f => f.gameBanned).length;
 
-            renderSummary({id64, persona, vacBans, vacBanned, friendCount, friendVacCount, friendGameCount, timeCreated});
+            renderSummary({id64, persona, vacBans, vacBanned, friendCount, friendVacCount, friendGameCount, timeCreated, daysSinceLastBan});
             renderFriendsList(friends);
             setStatus('Done.');
         } catch (err) {
