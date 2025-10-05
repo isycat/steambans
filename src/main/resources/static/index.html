@@ -373,9 +373,11 @@
             const a = li.querySelector('.friend-name');
             a.textContent = f.personaName || '(unknown)';
             a.href = '#';
+            a.dataset.steamid = f.steamid;
             a.addEventListener('click', (e) => {
                 e.preventDefault();
-                els.input.value = f.steamid;
+                const steamId = e.currentTarget.dataset.steamid;
+                els.input.value = steamId;
                 handleCheckWithUrl();
             });
             
