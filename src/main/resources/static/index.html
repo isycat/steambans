@@ -77,24 +77,19 @@
     </section>
 
     <section class="mt-6 bg-white dark:bg-slate-800 rounded-2xl shadow-sm ring-1 ring-slate-200 dark:ring-slate-700 p-4 sm:p-6">
-        <h2 id="persona" class="friend-name block text-lg font-semibold truncate hover:underline">Account Summary</h2>
-        <div id="resolvedId" class="text-xs text-slate-500 friend-id mt-0.5 mb-3">—</div>
-        <dl class="grid grid-cols-2 gap-3 text-sm">
+        <a id="persona" href="#" target="_blank" rel="noopener noreferrer" class="friend-name block text-lg font-semibold truncate hover:underline">Account Summary</a>
+        <dl class="grid grid-cols-2 gap-3 text-sm mt-3">
             <div>
                 <dt class="text-slate-500">VAC Status</dt>
                 <dd id="vacStatus">—</dd>
             </div>
             <div>
-                <dt class="text-slate-500">Total VAC Bans</dt>
-                <dd id="vacCount">—</dd>
+                <dt class="text-slate-500">Account Age</dt>
+                <dd id="accountAge">—</dd>
             </div>
             <div>
                 <dt class="text-slate-500">Friends</dt>
                 <dd id="friendCount">—</dd>
-            </div>
-            <div>
-                <dt class="text-slate-500">Friends VAC-Banned</dt>
-                <dd id="friendVacCount">—</dd>
             </div>
         </dl>
     </section>
@@ -173,12 +168,10 @@
         input: document.getElementById('profileInput'),
         checkBtn: document.getElementById('checkBtn'),
         status: document.getElementById('status'),
-        resolvedId: document.getElementById('resolvedId'),
         persona: document.getElementById('persona'),
         vacStatus: document.getElementById('vacStatus'),
-        vacCount: document.getElementById('vacCount'),
+        accountAge: document.getElementById('accountAge'),
         friendCount: document.getElementById('friendCount'),
-        friendVacCount: document.getElementById('friendVacCount'),
         friendsList: document.getElementById('friendsList'),
         listSummary: document.getElementById('listSummary'),
     };
@@ -331,19 +324,39 @@
         return out;
     }
 
-    function renderSummary({id64, persona, vacBans, vacBanned, friendCount, friendVacCount, friendGameCount}) {
-        els.resolvedId.textContent = id64 || '—';
+    function renderSummary({id64, persona, vacBans, vacBanned, friendCount, friendVacCount, friendGameCount, timeCreated}) {
+        // Issue #16: Make persona heading link to Steam profile
         els.persona.textContent = persona || '—';
-        els.vacStatus.innerHTML = vacBanned
-            ? '<span class="badge bg-rose-100 text-rose-700 ring-1 ring-rose-200">VAC Banned</span>'
-            : '<span class="badge bg-emerald-100 text-emerald-700 ring-1 ring-emerald-200">No VAC Ban</span>';
-        els.vacCount.textContent = typeof vacBans === 'number' ? String(vacBans) : '—';
-        els.friendCount.textContent = typeof friendCount === 'number' ? String(friendCount) : '—';
-        if (typeof friendVacCount === 'number') {
-            const g = (typeof friendGameCount === 'number') ? friendGameCount : 0;
-            els.friendVacCount.textContent = `${friendVacCount} (${g})`;
+        els.persona.href = id64 ? `https://steamcommunity.com/profiles/${id64}` : '#';
+        
+        // Issue #15: Merge VAC Status with ban count
+        if (vacBanned) {
+            const banText = vacBans > 0 ? ` (${vacBans} previous)` : '';
+            els.vacStatus.innerHTML = `<span class="badge bg-rose-100 text-rose-700 ring-1 ring-rose-200">VAC Banned${banText}</span>`;
         } else {
-            els.friendVacCount.textContent = '—';
+            els.vacStatus.innerHTML = '<span class="badge bg-emerald-100 text-emerald-700 ring-1 ring-emerald-200">No VAC Ban</span>';
+        }
+        
+        // Issue #14: Display account age
+        if (timeCreated) {
+            const date = new Date(timeCreated * 1000);
+            const now = new Date();
+            const years = Math.floor((now - date) / (365.25 * 24 * 60 * 60 * 1000));
+            const formattedDate = date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+            els.accountAge.textContent = `${formattedDate} (${years} years)`;
+        } else {
+            els.accountAge.textContent = '—';
+        }
+        
+        // Issue #15: Merge Friends count with ban counts
+        if (typeof friendCount === 'number') {
+            const vacText = (typeof friendVacCount === 'number' && friendVacCount > 0) ? `${friendVacCount} VAC ban${friendVacCount !== 1 ? 's' : ''}` : '';
+            const gameText = (typeof friendGameCount === 'number' && friendGameCount > 0) ? `${friendGameCount} game ban${friendGameCount !== 1 ? 's' : ''}` : '';
+            const banParts = [vacText, gameText].filter(x => x).join(', ');
+            const banSuffix = banParts ? ` (${banParts})` : '';
+            els.friendCount.textContent = `${friendCount}${banSuffix}`;
+        } else {
+            els.friendCount.textContent = '—';
         }
     }
 
@@ -355,10 +368,21 @@
             const li = tpl.content.firstElementChild.cloneNode(true);
             li.dataset.vac = f.vacBanned ? 'true' : 'false';
             li.dataset.game = f.gameBanned ? 'true' : 'false';
+            
+            // Issue #13: Main text uses deep links (no page refresh)
             const a = li.querySelector('.friend-name');
             a.textContent = f.personaName || '(unknown)';
-            a.href = f.profileUrl || ('https://steamcommunity.com/profiles/' + f.steamid);
-            li.querySelector('.friend-id').textContent = f.steamid;
+            a.href = '#';
+            a.addEventListener('click', (e) => {
+                e.preventDefault();
+                els.input.value = f.steamid;
+                handleCheckWithUrl();
+            });
+            
+            // Issue #13: Steam ID subtext links to Steam profile
+            const idEl = li.querySelector('.friend-id');
+            idEl.innerHTML = `<a href="${f.profileUrl || ('https://steamcommunity.com/profiles/' + f.steamid)}" target="_blank" rel="noopener noreferrer" class="hover:underline">${f.steamid}</a>`;
+            
             const vac = li.querySelector('.vac-badge');
             const game = li.querySelector('.game-badge');
             const clean = li.querySelector('.clean-badge');
@@ -380,6 +404,7 @@
             const sum = await api('/ISteamUser/GetPlayerSummaries/v2/', {steamids: id64});
             const player = (sum && sum.response && sum.response.players && sum.response.players[0]) || {};
             const persona = player.personaname || '(unknown)';
+            const timeCreated = player.timecreated || null;
 
             const bansSelf = await api('/ISteamUser/GetPlayerBans/v1/', {steamids: id64});
             const bSelf = (bansSelf && bansSelf.players && bansSelf.players[0]) || {};
@@ -400,7 +425,7 @@
             const friendCount = friendIds.length;
 
             if (friendIds.length === 0) {
-                renderSummary({id64, persona, vacBans, vacBanned, friendCount, friendVacCount: 0, friendGameCount: 0});
+                renderSummary({id64, persona, vacBans, vacBanned, friendCount, friendVacCount: 0, friendGameCount: 0, timeCreated});
                 setStatus('No friends found or friends list is private.');
                 renderFriendsList([]);
                 els.checkBtn.disabled = false;
@@ -453,7 +478,7 @@
             const friendVacCount = friends.filter(f => f.vacBanned).length;
             const friendGameCount = friends.filter(f => f.gameBanned).length;
 
-            renderSummary({id64, persona, vacBans, vacBanned, friendCount, friendVacCount, friendGameCount});
+            renderSummary({id64, persona, vacBans, vacBanned, friendCount, friendVacCount, friendGameCount, timeCreated});
             renderFriendsList(friends);
             setStatus('Done.');
         } catch (err) {
@@ -466,12 +491,18 @@
 
     async function handleCheckWithUrl() {
         await handleCheck();
-        // Update URL if check was successful with the resolved Steam ID64
-        const resolvedId64 = els.resolvedId.textContent;
-        if (resolvedId64 && resolvedId64 !== '—') {
-            const newPath = '/' + encodeURIComponent(resolvedId64);
-            if (window.location.pathname !== newPath) {
-                window.history.pushState({steamId: resolvedId64}, '', newPath);
+        // Issue #17: Update URL with Steam ID (not vanity name)
+        const inputValue = els.input.value.trim();
+        if (inputValue) {
+            try {
+                const id64 = await resolveToSteamId64(inputValue);
+                const newPath = '/' + encodeURIComponent(id64);
+                if (window.location.pathname !== newPath) {
+                    window.history.pushState({steamId: id64}, '', newPath);
+                }
+            } catch (e) {
+                // If resolution fails, don't update URL
+                console.warn('Could not update URL:', e);
             }
         }
     }
