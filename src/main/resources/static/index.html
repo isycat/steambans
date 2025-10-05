@@ -466,12 +466,12 @@
 
     async function handleCheckWithUrl() {
         await handleCheck();
-        // Update URL if check was successful and we have an input value
-        const inputValue = els.input.value.trim();
-        if (inputValue && els.resolvedId.textContent !== '—') {
-            const newPath = '/' + encodeURIComponent(inputValue);
+        // Update URL if check was successful with the resolved Steam ID64
+        const resolvedId64 = els.resolvedId.textContent;
+        if (resolvedId64 && resolvedId64 !== '—') {
+            const newPath = '/' + encodeURIComponent(resolvedId64);
             if (window.location.pathname !== newPath) {
-                window.history.pushState({steamId: inputValue}, '', newPath);
+                window.history.pushState({steamId: resolvedId64}, '', newPath);
             }
         }
     }
@@ -490,7 +490,7 @@
     });
 
     // Deep linking support - run on page load
-    (function initDeepLink() {
+    (async function initDeepLink() {
         const path = window.location.pathname;
         // Extract Steam ID from path (e.g., /76561198000000000)
         const match = path.match(/^\/([^\/]+)$/);
@@ -500,7 +500,13 @@
             if (steamId && steamId !== '' && steamId !== 'index.html') {
                 els.input.value = steamId;
                 // Automatically trigger check
-                handleCheck();
+                await handleCheck();
+                // Replace URL with resolved Steam ID64 if it was a vanity URL
+                const resolvedId64 = els.resolvedId.textContent;
+                if (resolvedId64 && resolvedId64 !== '—' && resolvedId64 !== steamId) {
+                    const newPath = '/' + encodeURIComponent(resolvedId64);
+                    window.history.replaceState({steamId: resolvedId64}, '', newPath);
+                }
             }
         }
     })();
