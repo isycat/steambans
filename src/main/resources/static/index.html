@@ -408,7 +408,7 @@
             }
 
             setStatus(`Fetching ${friendIds.length} friends (summaries & bans)…`);
-            const chunks = chunk(friendIds, 100);
+            const chunks = chunk(friendIds, 50);
 
             const allSummaries = [];
             for (let i = 0; i < chunks.length; i++) {
