@@ -1,0 +1,31 @@
+steps:
+  # Step 0: Build the image tarball with Jib
+  - name: 'gradle:jdk17'
+    dir: '/workspace'
+    entrypoint: 'bash'
+    args: [ './gradlew', '--no-daemon', '--console=plain', 'jibBuildTar' ]
+
+  - name: 'gcr.io/cloud-builders/docker'
+    args: [ 'load', '-i', 'build/jib-image.tar' ]
+
+  - name: 'gcr.io/cloud-builders/docker'
+    args: [ 'push', 'europe-west1-docker.pkg.dev/steambans/steambans/steambans:latest' ]
+
+  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
+    entrypoint: 'gcloud'
+    args:
+      [
+        'run', 'deploy', 'steambans',
+        '--image', 'europe-west1-docker.pkg.dev/steambans/steambans/steambans:latest',
+        '--region', 'europe-west1',
+        '--platform', 'managed',
+        '--allow-unauthenticated'
+      ]
+
+options:
+  logging: CLOUD_LOGGING_ONLY
+
+images:
+  - 'europe-west1-docker.pkg.dev/steambans/steambans/steambans:latest'
+
+# testing CD
