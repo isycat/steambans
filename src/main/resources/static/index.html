@@ -464,10 +464,46 @@
         }
     }
 
-    els.checkBtn.addEventListener('click', handleCheck);
+    async function handleCheckWithUrl() {
+        await handleCheck();
+        // Update URL if check was successful and we have an input value
+        const inputValue = els.input.value.trim();
+        if (inputValue && els.resolvedId.textContent !== '—') {
+            const newPath = '/' + encodeURIComponent(inputValue);
+            if (window.location.pathname !== newPath) {
+                window.history.pushState({steamId: inputValue}, '', newPath);
+            }
+        }
+    }
+
+    els.checkBtn.addEventListener('click', handleCheckWithUrl);
     els.input.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') handleCheck();
+        if (e.key === 'Enter') handleCheckWithUrl();
     });
+
+    // Handle browser back/forward navigation
+    window.addEventListener('popstate', (event) => {
+        if (event.state && event.state.steamId) {
+            els.input.value = event.state.steamId;
+            handleCheck();
+        }
+    });
+
+    // Deep linking support - run on page load
+    (function initDeepLink() {
+        const path = window.location.pathname;
+        // Extract Steam ID from path (e.g., /76561198000000000)
+        const match = path.match(/^\/([^\/]+)$/);
+        if (match && match[1]) {
+            const steamId = match[1];
+            // Only auto-fill and check if it looks like a valid Steam identifier
+            if (steamId && steamId !== '' && steamId !== 'index.html') {
+                els.input.value = steamId;
+                // Automatically trigger check
+                handleCheck();
+            }
+        }
+    })();
 </script>
 
 
