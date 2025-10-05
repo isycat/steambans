@@ -25,4 +25,22 @@ class SteambansApplicationTests {
         assertTrue(response.statusCode.is2xxSuccessful)
         assertTrue(response.body?.contains("Steam VAC & Friends Checker") ?: false)
     }
+
+    @Test
+    fun deepLinkToSteamIdLoads() {
+        val response = restTemplate.getForEntity("/76561198000000000", String::class.java)
+        assertTrue(response.statusCode.is2xxSuccessful)
+        assertTrue(response.body?.contains("Steam VAC & Friends Checker") ?: false)
+        // Verify the page loads with the steam ID in the URL path
+        assertTrue(response.body?.contains("profileInput") ?: false)
+    }
+
+    @Test
+    fun deepLinkToVanityNameLoads() {
+        val response = restTemplate.getForEntity("/gabelogannewell", String::class.java)
+        assertTrue(response.statusCode.is2xxSuccessful)
+        assertTrue(response.body?.contains("Steam VAC & Friends Checker") ?: false)
+        // Verify the page loads with the vanity name in the URL path
+        assertTrue(response.body?.contains("profileInput") ?: false)
+    }
 }
