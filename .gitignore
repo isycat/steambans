@@ -20,3 +20,7 @@ out/
 bin/
 !**/src/main/**/bin/
 !**/src/test/**/bin/
+
+# Node.js
+node_modules/
+package-lock.json
