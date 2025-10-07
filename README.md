@@ -13,9 +13,21 @@ Steam VAC & Friends Checker - A Spring Boot application that checks Steam accoun
 ## Requirements
 
 - Java 17 or higher
+- Node.js and npm (for building CSS)
 - Steam Web API Key (get one at https://steamcommunity.com/dev/apikey)
 
 ## Building
+
+### Building CSS (First Time Setup)
+
+The application uses Tailwind CSS compiled locally. To build the CSS:
+
+```bash
+npm install
+npm run build:css
+```
+
+### Building the Application
 
 ```bash
 ./gradlew build
