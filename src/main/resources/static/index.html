@@ -295,46 +295,67 @@
     // --- Cache Module ---
     const SteamCache = (function () {
         const CACHE_KEY_PREFIX = 'steamcache_friend_';
-        const CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour
+        const CACHE_INDEX_KEY = 'steamcache_index';
+        const CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
         const MAX_CACHE_ENTRIES = 5000;
 
         function getCacheKey(steamId64) {
             return CACHE_KEY_PREFIX + steamId64;
         }
 
-        function getCacheEntries() {
-            const entries = [];
+        // Get the cache index (list of steam IDs with timestamps)
+        function getCacheIndex() {
             try {
-                for (let i = 0; i < localStorage.length; i++) {
-                    const key = localStorage.key(i);
-                    if (key && key.startsWith(CACHE_KEY_PREFIX)) {
-                        const value = localStorage.getItem(key);
-                        if (value) {
-                            try {
-                                const parsed = JSON.parse(value);
-                                entries.push({ key, timestamp: parsed.timestamp || 0 });
-                            } catch (e) {
-                                // Invalid entry, ignore
-                            }
-                        }
-                    }
-                }
+                const indexData = localStorage.getItem(CACHE_INDEX_KEY);
+                if (!indexData) return [];
+                return JSON.parse(indexData);
             } catch (e) {
-                console.warn('Failed to enumerate cache entries:', e);
+                console.warn('Failed to read cache index:', e);
+                return [];
             }
-            return entries;
+        }
+
+        // Save the cache index
+        function saveCacheIndex(index) {
+            try {
+                localStorage.setItem(CACHE_INDEX_KEY, JSON.stringify(index));
+            } catch (e) {
+                console.warn('Failed to save cache index:', e);
+            }
+        }
+
+        // Remove a steam ID from the cache index
+        function removeFromIndex(steamId64) {
+            const index = getCacheIndex();
+            const filtered = index.filter(entry => entry.id !== steamId64);
+            saveCacheIndex(filtered);
+        }
+
+        // Add a steam ID to the cache index
+        function addToIndex(steamId64, timestamp) {
+            const index = getCacheIndex();
+            // Remove existing entry if present
+            const filtered = index.filter(entry => entry.id !== steamId64);
+            // Add new entry
+            filtered.push({ id: steamId64, timestamp });
+            saveCacheIndex(filtered);
         }
 
         function evictOldestEntries(count) {
             try {
-                const entries = getCacheEntries();
+                const index = getCacheIndex();
                 // Sort by timestamp ascending (oldest first)
-                entries.sort((a, b) => a.timestamp - b.timestamp);
+                index.sort((a, b) => a.timestamp - b.timestamp);
                 
                 // Remove oldest entries
-                for (let i = 0; i < Math.min(count, entries.length); i++) {
-                    localStorage.removeItem(entries[i].key);
+                const toRemove = index.slice(0, Math.min(count, index.length));
+                for (let i = 0; i < toRemove.length; i++) {
+                    localStorage.removeItem(getCacheKey(toRemove[i].id));
                 }
+                
+                // Update index to remove evicted entries
+                const remaining = index.slice(toRemove.length);
+                saveCacheIndex(remaining);
             } catch (e) {
                 console.warn('Failed to evict cache entries:', e);
             }
@@ -342,19 +363,24 @@
 
         function setFriend(steamId64, friendData) {
             try {
+                const timestamp = Date.now();
+                
                 // Check if we need to evict entries before adding a new one
-                const entries = getCacheEntries();
-                if (entries.length >= MAX_CACHE_ENTRIES) {
+                const index = getCacheIndex();
+                if (index.length >= MAX_CACHE_ENTRIES) {
                     // Evict 10% of entries to avoid frequent evictions
                     const toEvict = Math.max(1, Math.floor(MAX_CACHE_ENTRIES * 0.1));
                     evictOldestEntries(toEvict);
                 }
                 
                 const cacheEntry = {
-                    timestamp: Date.now(),
+                    timestamp,
                     data: friendData
                 };
                 localStorage.setItem(getCacheKey(steamId64), JSON.stringify(cacheEntry));
+                
+                // Update index
+                addToIndex(steamId64, timestamp);
             } catch (e) {
                 console.warn('Failed to cache friend data:', e);
             }
@@ -371,6 +397,7 @@
                 if (age > CACHE_TTL_MS) {
                     // Expired, remove it
                     localStorage.removeItem(getCacheKey(steamId64));
+                    removeFromIndex(steamId64);
                     return null;
                 }
                 
@@ -400,15 +427,14 @@
 
         function clear() {
             try {
-                const keys = [];
-                for (let i = 0; i < localStorage.length; i++) {
-                    const key = localStorage.key(i);
-                    if (key && key.startsWith(CACHE_KEY_PREFIX)) {
-                        keys.push(key);
-                    }
+                const index = getCacheIndex();
+                // Remove all cache entries
+                for (let i = 0; i < index.length; i++) {
+                    localStorage.removeItem(getCacheKey(index[i].id));
                 }
-                keys.forEach(key => localStorage.removeItem(key));
-                return keys.length;
+                // Clear the index
+                localStorage.removeItem(CACHE_INDEX_KEY);
+                return index.length;
             } catch (e) {
                 console.warn('Failed to clear cache:', e);
                 return 0;
