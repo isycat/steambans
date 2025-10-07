@@ -1,0 +1,11 @@
+{
+  "name": "steambans-frontend",
+  "version": "1.0.0",
+  "description": "Frontend assets for steambans",
+  "scripts": {
+    "build:css": "tailwindcss -i src/main/resources/static/css/input.css -o src/main/resources/static/css/tailwind.css --minify"
+  },
+  "devDependencies": {
+    "tailwindcss": "^3.4.0"
+  }
+}
