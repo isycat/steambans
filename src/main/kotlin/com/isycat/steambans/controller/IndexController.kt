@@ -9,10 +9,9 @@ class IndexController {
 
     @GetMapping("/{path:[^\\.]*}")
     fun forward(response: HttpServletResponse): String {
-        // Prevent browser caching of index.html to ensure users get fresh updates
-        response.setHeader("Cache-Control", "no-cache, no-store, must-revalidate")
-        response.setHeader("Pragma", "no-cache")
-        response.setDateHeader("Expires", 0)
+        // Allow caching but require revalidation with server using ETags/Last-Modified
+        // This enables efficient caching while ensuring cache is invalidated on changes
+        response.setHeader("Cache-Control", "max-age=0, must-revalidate")
         return "forward:/index.html"
     }
 }
