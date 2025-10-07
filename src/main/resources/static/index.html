@@ -69,6 +69,12 @@
                     >
                         Check
                     </button>
+                    <button id="clearCacheBtn"
+                            class="h-10 px-4 text-sm font-medium text-gray-900 focus:outline-none bg-white rounded-lg border border-gray-200 hover:bg-gray-100 hover:text-red-700 focus:z-10 focus:ring-4 focus:ring-gray-100 dark:focus:ring-gray-700 dark:bg-gray-800 dark:text-gray-400 dark:border-gray-600 dark:hover:text-white dark:hover:bg-gray-700"
+                            title="Clear cached Steam data"
+                    >
+                        Clear Cache
+                    </button>
                 </div>
             </label>
         </div>
@@ -167,6 +173,7 @@
     const els = {
         input: document.getElementById('profileInput'),
         checkBtn: document.getElementById('checkBtn'),
+        clearCacheBtn: document.getElementById('clearCacheBtn'),
         status: document.getElementById('status'),
         persona: document.getElementById('persona'),
         vacStatus: document.getElementById('vacStatus'),
@@ -175,6 +182,85 @@
         friendsList: document.getElementById('friendsList'),
         listSummary: document.getElementById('listSummary'),
     };
+
+    // --- Cache Module ---
+    const SteamCache = (function () {
+        const CACHE_KEY_PREFIX = 'steamcache_friend_';
+        const CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour
+
+        function getCacheKey(steamId64) {
+            return CACHE_KEY_PREFIX + steamId64;
+        }
+
+        function setFriend(steamId64, friendData) {
+            try {
+                const cacheEntry = {
+                    timestamp: Date.now(),
+                    data: friendData
+                };
+                localStorage.setItem(getCacheKey(steamId64), JSON.stringify(cacheEntry));
+            } catch (e) {
+                console.warn('Failed to cache friend data:', e);
+            }
+        }
+
+        function getFriend(steamId64) {
+            try {
+                const cached = localStorage.getItem(getCacheKey(steamId64));
+                if (!cached) return null;
+                
+                const cacheEntry = JSON.parse(cached);
+                const age = Date.now() - cacheEntry.timestamp;
+                
+                if (age > CACHE_TTL_MS) {
+                    // Expired, remove it
+                    localStorage.removeItem(getCacheKey(steamId64));
+                    return null;
+                }
+                
+                return cacheEntry.data;
+            } catch (e) {
+                console.warn('Failed to read cache:', e);
+                return null;
+            }
+        }
+
+        function getFriends(steamIds) {
+            const cached = {};
+            const missing = [];
+            
+            for (let i = 0; i < steamIds.length; i++) {
+                const id = steamIds[i];
+                const data = getFriend(id);
+                if (data) {
+                    cached[id] = data;
+                } else {
+                    missing.push(id);
+                }
+            }
+            
+            return { cached, missing };
+        }
+
+        function clear() {
+            try {
+                const keys = [];
+                for (let i = 0; i < localStorage.length; i++) {
+                    const key = localStorage.key(i);
+                    if (key && key.startsWith(CACHE_KEY_PREFIX)) {
+                        keys.push(key);
+                    }
+                }
+                keys.forEach(key => localStorage.removeItem(key));
+                return keys.length;
+            } catch (e) {
+                console.warn('Failed to clear cache:', e);
+                return 0;
+            }
+        }
+
+        return { setFriend, getFriend, getFriends, clear };
+    })();
 
     // --- Add/ensure filter buttons, wire logic ---
     (function setupFilters() {
@@ -408,6 +494,7 @@
         setStatus('Resolving profile…');
         try {
             const id64 = await resolveToSteamId64(els.input.value);
+            
             setStatus('Fetching account details…');
 
             const sum = await api('/ISteamUser/GetPlayerSummaries/v2/', {steamids: id64});
@@ -435,30 +522,46 @@
             const friendCount = friendIds.length;
 
             if (friendIds.length === 0) {
-                renderSummary({id64, persona, vacBans, vacBanned, friendCount, friendVacCount: 0, friendGameCount: 0, timeCreated, daysSinceLastBan});
+                const summary = {id64, persona, vacBans, vacBanned, friendCount, friendVacCount: 0, friendGameCount: 0, timeCreated, daysSinceLastBan};
+                renderSummary(summary);
                 setStatus('No friends found or friends list is private.');
                 renderFriendsList([]);
                 els.checkBtn.disabled = false;
                 return;
             }
 
-            setStatus(`Fetching ${friendIds.length} friends (summaries & bans)…`);
-            const chunks = chunk(friendIds, 50);
-
-            const allSummaries = [];
-            for (let i = 0; i < chunks.length; i++) {
-                const ids = chunks[i];
-                const data = await api('/ISteamUser/GetPlayerSummaries/v2/', {steamids: ids.join(',')});
-                const players = (data && data.response && data.response.players) || [];
-                for (let j = 0; j < players.length; j++) allSummaries.push(players[j]);
+            // Check cache for each friend
+            const cacheResult = SteamCache.getFriends(friendIds);
+            const cachedFriends = cacheResult.cached;
+            const missingIds = cacheResult.missing;
+            
+            const cachedCount = Object.keys(cachedFriends).length;
+            if (cachedCount > 0) {
+                setStatus(`Loaded ${cachedCount} friends from cache, fetching ${missingIds.length} from API…`);
+            } else {
+                setStatus(`Fetching ${friendIds.length} friends (summaries & bans)…`);
             }
-
+            
+            // Fetch missing friends from API
+            const allSummaries = [];
             const allBans = [];
-            for (let i = 0; i < chunks.length; i++) {
-                const ids = chunks[i];
-                const data = await api('/ISteamUser/GetPlayerBans/v1/', {steamids: ids.join(',')});
-                const players = (data && data.players) || [];
-                for (let j = 0; j < players.length; j++) allBans.push(players[j]);
+            
+            if (missingIds.length > 0) {
+                const chunks = chunk(missingIds, 50);
+                
+                for (let i = 0; i < chunks.length; i++) {
+                    const ids = chunks[i];
+                    const data = await api('/ISteamUser/GetPlayerSummaries/v2/', {steamids: ids.join(',')});
+                    const players = (data && data.response && data.response.players) || [];
+                    for (let j = 0; j < players.length; j++) allSummaries.push(players[j]);
+                }
+
+                for (let i = 0; i < chunks.length; i++) {
+                    const ids = chunks[i];
+                    const data = await api('/ISteamUser/GetPlayerBans/v1/', {steamids: ids.join(',')});
+                    const players = (data && data.players) || [];
+                    for (let j = 0; j < players.length; j++) allBans.push(players[j]);
+                }
             }
 
             const bansById = new Map();
@@ -466,16 +569,28 @@
             const byIdSummary = new Map();
             for (let i = 0; i < allSummaries.length; i++) byIdSummary.set(allSummaries[i].steamid, allSummaries[i]);
 
+            // Build friends list from cache and API results
             let friends = friendIds.map(id => {
+                // Check if friend is in cache first
+                if (cachedFriends[id]) {
+                    return cachedFriends[id];
+                }
+                
+                // Otherwise, build from API response
                 const s = byIdSummary.get(id) || {};
                 const b = bansById.get(id) || {};
-                return {
+                const friendData = {
                     steamid: id,
                     personaName: s.personaname || '(unknown)',
                     profileUrl: s.profileurl || ('https://steamcommunity.com/profiles/' + id),
                     vacBanned: !!b.VACBanned,
                     gameBanned: (b.NumberOfGameBans || 0) > 0,
                 };
+                
+                // Cache this friend for future use
+                SteamCache.setFriend(id, friendData);
+                
+                return friendData;
             });
 
             // Sort: VAC-banned → Game-banned → Clean; A→Z within each
@@ -488,8 +603,10 @@
             const friendVacCount = friends.filter(f => f.vacBanned).length;
             const friendGameCount = friends.filter(f => f.gameBanned).length;
 
-            renderSummary({id64, persona, vacBans, vacBanned, friendCount, friendVacCount, friendGameCount, timeCreated, daysSinceLastBan});
+            const summary = {id64, persona, vacBans, vacBanned, friendCount, friendVacCount, friendGameCount, timeCreated, daysSinceLastBan};
+            renderSummary(summary);
             renderFriendsList(friends);
+            
             setStatus('Done.');
         } catch (err) {
             console.error(err);
@@ -520,6 +637,12 @@
     els.checkBtn.addEventListener('click', handleCheckWithUrl);
     els.input.addEventListener('keydown', (e) => {
         if (e.key === 'Enter') handleCheckWithUrl();
+    });
+
+    // Clear cache button handler
+    els.clearCacheBtn.addEventListener('click', () => {
+        const count = SteamCache.clear();
+        setStatus(`Cache cleared (${count} entries removed)`, 'info');
     });
 
     // Handle browser back/forward navigation
