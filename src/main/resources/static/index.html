@@ -69,6 +69,12 @@
                     >
                         Check
                     </button>
+                    <button id="clearCacheBtn"
+                            class="h-10 px-4 text-sm font-medium text-gray-900 focus:outline-none bg-white rounded-lg border border-gray-200 hover:bg-gray-100 hover:text-red-700 focus:z-10 focus:ring-4 focus:ring-gray-100 dark:focus:ring-gray-700 dark:bg-gray-800 dark:text-gray-400 dark:border-gray-600 dark:hover:text-white dark:hover:bg-gray-700"
+                            title="Clear cached Steam data"
+                    >
+                        Clear Cache
+                    </button>
                 </div>
             </label>
         </div>
@@ -167,6 +173,7 @@
     const els = {
         input: document.getElementById('profileInput'),
         checkBtn: document.getElementById('checkBtn'),
+        clearCacheBtn: document.getElementById('clearCacheBtn'),
         status: document.getElementById('status'),
         persona: document.getElementById('persona'),
         vacStatus: document.getElementById('vacStatus'),
@@ -175,6 +182,68 @@
         friendsList: document.getElementById('friendsList'),
         listSummary: document.getElementById('listSummary'),
     };
+
+    // --- Cache Module ---
+    const SteamCache = (function () {
+        const CACHE_KEY_PREFIX = 'steamcache_';
+        const CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour
+
+        function getCacheKey(steamId64) {
+            return CACHE_KEY_PREFIX + steamId64;
+        }
+
+        function set(steamId64, data) {
+            try {
+                const cacheEntry = {
+                    timestamp: Date.now(),
+                    data: data
+                };
+                localStorage.setItem(getCacheKey(steamId64), JSON.stringify(cacheEntry));
+            } catch (e) {
+                console.warn('Failed to cache data:', e);
+            }
+        }
+
+        function get(steamId64) {
+            try {
+                const cached = localStorage.getItem(getCacheKey(steamId64));
+                if (!cached) return null;
+                
+                const cacheEntry = JSON.parse(cached);
+                const age = Date.now() - cacheEntry.timestamp;
+                
+                if (age > CACHE_TTL_MS) {
+                    // Expired, remove it
+                    localStorage.removeItem(getCacheKey(steamId64));
+                    return null;
+                }
+                
+                return cacheEntry.data;
+            } catch (e) {
+                console.warn('Failed to read cache:', e);
+                return null;
+            }
+        }
+
+        function clear() {
+            try {
+                const keys = [];
+                for (let i = 0; i < localStorage.length; i++) {
+                    const key = localStorage.key(i);
+                    if (key && key.startsWith(CACHE_KEY_PREFIX)) {
+                        keys.push(key);
+                    }
+                }
+                keys.forEach(key => localStorage.removeItem(key));
+                return keys.length;
+            } catch (e) {
+                console.warn('Failed to clear cache:', e);
+                return 0;
+            }
+        }
+
+        return { set, get, clear };
+    })();
 
     // --- Add/ensure filter buttons, wire logic ---
     (function setupFilters() {
@@ -408,6 +477,17 @@
         setStatus('Resolving profile…');
         try {
             const id64 = await resolveToSteamId64(els.input.value);
+            
+            // Check cache first
+            const cached = SteamCache.get(id64);
+            if (cached) {
+                setStatus('Loaded from cache (refresh to update)');
+                renderSummary(cached.summary);
+                renderFriendsList(cached.friends);
+                els.checkBtn.disabled = false;
+                return;
+            }
+            
             setStatus('Fetching account details…');
 
             const sum = await api('/ISteamUser/GetPlayerSummaries/v2/', {steamids: id64});
@@ -435,9 +515,12 @@
             const friendCount = friendIds.length;
 
             if (friendIds.length === 0) {
-                renderSummary({id64, persona, vacBans, vacBanned, friendCount, friendVacCount: 0, friendGameCount: 0, timeCreated, daysSinceLastBan});
+                const summary = {id64, persona, vacBans, vacBanned, friendCount, friendVacCount: 0, friendGameCount: 0, timeCreated, daysSinceLastBan};
+                renderSummary(summary);
                 setStatus('No friends found or friends list is private.');
                 renderFriendsList([]);
+                // Cache even if no friends
+                SteamCache.set(id64, {summary, friends: []});
                 els.checkBtn.disabled = false;
                 return;
             }
@@ -488,8 +571,13 @@
             const friendVacCount = friends.filter(f => f.vacBanned).length;
             const friendGameCount = friends.filter(f => f.gameBanned).length;
 
-            renderSummary({id64, persona, vacBans, vacBanned, friendCount, friendVacCount, friendGameCount, timeCreated, daysSinceLastBan});
+            const summary = {id64, persona, vacBans, vacBanned, friendCount, friendVacCount, friendGameCount, timeCreated, daysSinceLastBan};
+            renderSummary(summary);
             renderFriendsList(friends);
+            
+            // Cache the results
+            SteamCache.set(id64, {summary, friends});
+            
             setStatus('Done.');
         } catch (err) {
             console.error(err);
@@ -520,6 +608,12 @@
     els.checkBtn.addEventListener('click', handleCheckWithUrl);
     els.input.addEventListener('keydown', (e) => {
         if (e.key === 'Enter') handleCheckWithUrl();
+    });
+
+    // Clear cache button handler
+    els.clearCacheBtn.addEventListener('click', () => {
+        const count = SteamCache.clear();
+        setStatus(`Cache cleared (${count} entries removed)`, 'info');
     });
 
     // Handle browser back/forward navigation
