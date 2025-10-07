@@ -62,13 +62,30 @@
     </style>
 </head>
 <body class="min-h-screen bg-slate-50 text-slate-800 dark:bg-slate-900 dark:text-slate-100">
-<button id="themeToggle" type="button" aria-label="Toggle dark mode" class="fixed top-2 right-2 z-50 inline-flex items-center justify-center w-9 h-9 rounded-full border border-slate-300 bg-white text-slate-700 shadow-sm hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700">
-  <span class="sun">☀️</span>
-  <span class="moon hidden">🌙</span>
-</button>
+<!-- Hamburger Menu Button -->
+<div class="fixed top-2 right-2 z-50">
+    <button id="menuToggle" type="button" aria-label="Menu" aria-expanded="false" class="inline-flex items-center justify-center w-9 h-9 rounded-full border border-slate-300 bg-white text-slate-700 shadow-sm hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path>
+        </svg>
+    </button>
+    <!-- Dropdown Menu -->
+    <div id="menuDropdown" class="hidden absolute right-0 mt-2 w-48 rounded-lg border border-slate-300 bg-white shadow-lg dark:border-slate-600 dark:bg-slate-800" style="display: none;">
+        <div class="py-1">
+            <button id="themeToggle" type="button" class="w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-700 flex items-center gap-2">
+                <span class="sun">☀️</span>
+                <span class="moon hidden">🌙</span>
+                <span class="theme-text">Switch to light mode</span>
+            </button>
+            <button id="clearCacheBtn" type="button" class="w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-700">
+                Clear Cache
+            </button>
+        </div>
+    </div>
+</div>
 <div class="max-w-4xl mx-auto p-4 sm:p-6">
     <header class="mb-6">
-        <h1 class="text-2xl sm:text-3xl font-bold tracking-tight">Steam VAC & Friends Checker</h1>
+        <h1 class="text-2xl sm:text-3xl font-bold tracking-tight"><a href="/" class="hover:underline">Steam VAC & Friends Checker</a></h1>
         <p class="text-sm text-slate-600 mt-1">Enter a Steam profile <span class="font-medium">vanity name</span>, a
             full <span class="font-medium">profile URL</span>, or a <span class="font-medium">Steam ID</span>
             (64/32/SteamID/SteamID3).</p>
@@ -86,12 +103,6 @@
                             class="h-10 px-5 text-sm font-medium text-gray-900 focus:outline-none bg-white rounded-lg border border-gray-200 hover:bg-gray-100 hover:text-blue-700 focus:z-10 focus:ring-4 focus:ring-gray-100 dark:focus:ring-gray-700 dark:bg-gray-800 dark:text-gray-400 dark:border-gray-600 dark:hover:text-white dark:hover:bg-gray-700"
                     >
                         Check
-                    </button>
-                    <button id="clearCacheBtn"
-                            class="h-10 px-4 text-sm font-medium text-gray-900 focus:outline-none bg-white rounded-lg border border-gray-200 hover:bg-gray-100 hover:text-red-700 focus:z-10 focus:ring-4 focus:ring-gray-100 dark:focus:ring-gray-700 dark:bg-gray-800 dark:text-gray-400 dark:border-gray-600 dark:hover:text-white dark:hover:bg-gray-700"
-                            title="Clear cached Steam data"
-                    >
-                        Clear Cache
                     </button>
                 </div>
             </label>
@@ -132,17 +143,6 @@
             <div class="spinner"></div>
         </div>
         <div id="friendsContent">
-            <div class="px-4 sm:px-6">
-                <div class="flex flex-wrap gap-2 text-sm">
-                    <button data-filter="all" class="filter-btn px-3 py-1.5 rounded-lg ring-1 ring-slate-200 text-slate-700 dark:text-slate-200 bg-slate-200 text-slate-900 dark:bg-slate-700 dark:text-slate-100">
-                        All
-                    </button>
-                    <button data-filter="vac" class="filter-btn px-3 py-1.5 rounded-lg ring-1 ring-slate-200 text-slate-700 dark:text-slate-200">VAC-banned
-                    </button>
-                    <button data-filter="clean" class="filter-btn px-3 py-1.5 rounded-lg ring-1 ring-slate-200 text-slate-700 dark:text-slate-200">No VAC ban
-                    </button>
-                </div>
-            </div>
             <ul id="friendsList" class="divide-y divide-slate-100 dark:divide-slate-700 min-h-6"></ul>
         </div>
     </section>
@@ -159,12 +159,51 @@
             <span class="badge vac-badge hidden bg-rose-100 text-rose-700 ring-1 ring-rose-200">VAC</span>
             <span class="badge game-badge hidden bg-amber-100 text-amber-700 ring-1 ring-amber-200"
                   title="Game ban present">Game Ban</span>
-            <span class="badge clean-badge hidden bg-emerald-100 text-emerald-700 ring-1 ring-emerald-200">Clean</span>
         </div>
     </li>
 </template>
 
 <script>
+    // Menu toggle logic
+    (function () {
+        const menuToggle = document.getElementById('menuToggle');
+        const menuDropdown = document.getElementById('menuDropdown');
+        
+        if (!menuToggle || !menuDropdown) return;
+        
+        menuToggle.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const isHidden = menuDropdown.style.display === 'none' || menuDropdown.classList.contains('hidden');
+            if (isHidden) {
+                menuDropdown.style.display = 'block';
+                menuDropdown.classList.remove('hidden');
+                menuToggle.setAttribute('aria-expanded', 'true');
+            } else {
+                menuDropdown.style.display = 'none';
+                menuDropdown.classList.add('hidden');
+                menuToggle.setAttribute('aria-expanded', 'false');
+            }
+        });
+        
+        // Close menu when clicking outside
+        document.addEventListener('click', (e) => {
+            if (!menuDropdown.contains(e.target) && !menuToggle.contains(e.target)) {
+                menuDropdown.style.display = 'none';
+                menuDropdown.classList.add('hidden');
+                menuToggle.setAttribute('aria-expanded', 'false');
+            }
+        });
+        
+        // Close menu when any menu item is clicked
+        menuDropdown.addEventListener('click', (e) => {
+            if (e.target.closest('button')) {
+                menuDropdown.style.display = 'none';
+                menuDropdown.classList.add('hidden');
+                menuToggle.setAttribute('aria-expanded', 'false');
+            }
+        });
+    })();
+
     // Theme toggle logic
     (function () {
         const btn = document.getElementById('themeToggle');
@@ -173,16 +212,17 @@
         function updateIcon() {
             const sun = btn.querySelector('.sun');
             const moon = btn.querySelector('.moon');
+            const text = btn.querySelector('.theme-text');
             if (isDark()) {
                 sun && sun.classList.remove('hidden');
                 moon && moon.classList.add('hidden');
                 btn.setAttribute('aria-pressed', 'true');
-                btn.title = 'Switch to light mode';
+                if (text) text.textContent = 'Switch to light mode';
             } else {
                 sun && sun.classList.add('hidden');
                 moon && moon.classList.remove('hidden');
                 btn.setAttribute('aria-pressed', 'false');
-                btn.title = 'Switch to dark mode';
+                if (text) text.textContent = 'Switch to dark mode';
             }
         }
         btn.addEventListener('click', () => {
@@ -331,68 +371,6 @@
         return { setFriend, getFriend, getFriends, clear };
     })();
 
-    // --- Add/ensure filter buttons, wire logic ---
-    (function setupFilters() {
-        const container = document.querySelector('.flex.flex-wrap.gap-2.text-sm');
-        if (!container) return;
-
-        const ensureBtn = (filter, label) => {
-            let btn = container.querySelector(`button[data-filter="${filter}"]`);
-            if (!btn) {
-                btn = document.createElement('button');
-                btn.dataset.filter = filter;
-                btn.className = 'filter-btn px-3 py-1.5 rounded-lg ring-1 ring-slate-200 text-slate-700 dark:text-slate-200';
-                btn.textContent = label;
-                container.appendChild(btn);
-            }
-            return btn;
-        };
-
-        ensureBtn('game', 'Game-banned');
-        ensureBtn('any', 'Any bans');
-        const cleanBtn = ensureBtn('clean', 'No bans');
-        if (cleanBtn.textContent.toLowerCase().includes('vac')) cleanBtn.textContent = 'No bans';
-
-        const filterButtons = container.querySelectorAll('.filter-btn');
-
-        function applyFilter(filter) {
-            // update button selected state with accessible contrast in both themes
-            filterButtons.forEach(b => {
-                b.classList.remove('bg-slate-100', 'bg-slate-200', 'dark:bg-slate-700', 'text-slate-900', 'dark:text-slate-100');
-                if (b.dataset.filter === filter) {
-                    b.classList.add('bg-slate-200', 'text-slate-900', 'dark:bg-slate-700', 'dark:text-slate-100');
-                }
-            });
-            for (const li of els.friendsList.children) {
-                const isVac = li.dataset.vac === 'true';
-                const isGame = li.dataset.game === 'true';
-                switch (filter) {
-                    case 'all':
-                        li.classList.remove('hidden');
-                        break;
-                    case 'vac':
-                        li.classList.toggle('hidden', !isVac);
-                        break;
-                    case 'game':
-                        li.classList.toggle('hidden', !isGame);
-                        break;
-                    case 'any':
-                        li.classList.toggle('hidden', !(isVac || isGame));
-                        break;
-                    case 'clean':
-                        li.classList.toggle('hidden', (isVac || isGame));
-                        break;
-                }
-            }
-        }
-
-        // default highlight "All"
-        const initial = container.querySelector('button[data-filter="all"]');
-        if (initial) initial.classList.add('bg-slate-200', 'text-slate-900', 'dark:bg-slate-700', 'dark:text-slate-100');
-
-        filterButtons.forEach(btn => btn.addEventListener('click', () => applyFilter(btn.dataset.filter)));
-    })();
-
     function setStatus(msg, kind = 'info') {
         const colors = {info: 'text-slate-700', warn: 'text-amber-700', error: 'text-rose-700'};
         els.status.className = `text-sm ${colors[kind] || colors.info}`;
@@ -488,7 +466,7 @@
         if (vacBanned) {
             let banText = '';
             if (vacBans > 0) {
-                banText = ` (${vacBans} previous`;
+                banText = ` (${vacBans} prev`;
                 if (daysSinceLastBan > 0) {
                     banText += `, ${daysSinceLastBan} days ago`;
                 }
@@ -549,10 +527,8 @@
             
             const vac = li.querySelector('.vac-badge');
             const game = li.querySelector('.game-badge');
-            const clean = li.querySelector('.clean-badge');
             if (f.vacBanned) vac.classList.remove('hidden');
             if (f.gameBanned) game.classList.remove('hidden');
-            if (!f.vacBanned && !f.gameBanned) clean.classList.remove('hidden');
             els.friendsList.appendChild(li);
         }
         els.listSummary.textContent = friends.length + ' friends listed';
