@@ -2,6 +2,12 @@
 @tailwind components;
 @tailwind utilities;
 
+@layer components {
+    .badge {
+        @apply inline-flex items-center px-2 py-0.5 text-xs font-medium rounded-full;
+    }
+}
+
 :root {
     --ring: 0 0% 100%;
 }
@@ -9,10 +15,6 @@
 html, body {
     height: 100%;
     font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji", "Segoe UI Emoji";
-}
-
-.badge {
-    @apply inline-flex items-center px-2 py-0.5 text-xs font-medium rounded-full;
 }
 
 @keyframes spin {
