@@ -112,11 +112,11 @@
     </section>
 
     <section id="profileSection" class="mt-6 bg-white dark:bg-slate-800 rounded-2xl shadow-sm ring-1 ring-slate-200 dark:ring-slate-700 p-4 sm:p-6">
+        <a id="persona" href="#" target="_blank" rel="noopener noreferrer" class="friend-name block text-lg font-semibold truncate hover:underline">Account Summary</a>
         <div id="profileSpinner" class="hidden flex items-center justify-center py-8">
             <div class="spinner"></div>
         </div>
         <div id="profileContent">
-            <a id="persona" href="#" target="_blank" rel="noopener noreferrer" class="friend-name block text-lg font-semibold truncate hover:underline">Account Summary</a>
             <dl class="grid grid-cols-2 gap-3 text-sm mt-3">
                 <div>
                     <dt class="text-slate-500">VAC Status</dt>
@@ -296,13 +296,60 @@
     const SteamCache = (function () {
         const CACHE_KEY_PREFIX = 'steamcache_friend_';
         const CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour
+        const MAX_CACHE_ENTRIES = 5000;
 
         function getCacheKey(steamId64) {
             return CACHE_KEY_PREFIX + steamId64;
         }
 
+        function getCacheEntries() {
+            const entries = [];
+            try {
+                for (let i = 0; i < localStorage.length; i++) {
+                    const key = localStorage.key(i);
+                    if (key && key.startsWith(CACHE_KEY_PREFIX)) {
+                        const value = localStorage.getItem(key);
+                        if (value) {
+                            try {
+                                const parsed = JSON.parse(value);
+                                entries.push({ key, timestamp: parsed.timestamp || 0 });
+                            } catch (e) {
+                                // Invalid entry, ignore
+                            }
+                        }
+                    }
+                }
+            } catch (e) {
+                console.warn('Failed to enumerate cache entries:', e);
+            }
+            return entries;
+        }
+
+        function evictOldestEntries(count) {
+            try {
+                const entries = getCacheEntries();
+                // Sort by timestamp ascending (oldest first)
+                entries.sort((a, b) => a.timestamp - b.timestamp);
+                
+                // Remove oldest entries
+                for (let i = 0; i < Math.min(count, entries.length); i++) {
+                    localStorage.removeItem(entries[i].key);
+                }
+            } catch (e) {
+                console.warn('Failed to evict cache entries:', e);
+            }
+        }
+
         function setFriend(steamId64, friendData) {
             try {
+                // Check if we need to evict entries before adding a new one
+                const entries = getCacheEntries();
+                if (entries.length >= MAX_CACHE_ENTRIES) {
+                    // Evict 10% of entries to avoid frequent evictions
+                    const toEvict = Math.max(1, Math.floor(MAX_CACHE_ENTRIES * 0.1));
+                    evictOldestEntries(toEvict);
+                }
+                
                 const cacheEntry = {
                     timestamp: Date.now(),
                     data: friendData
