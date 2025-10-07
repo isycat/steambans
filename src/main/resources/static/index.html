@@ -506,32 +506,44 @@
                 {
                     name: 'Steam',
                     url: `https://steamcommunity.com/profiles/${id64}`,
-                    icon: '<svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 18a8 8 0 0 1-8-8 8 8 0 0 1 8-8 8 8 0 0 1 8 8 8 8 0 0 1-8 8zm-1-13v6l5 3-5-3V7z"/></svg>'
+                    favicon: 'https://steamcommunity.com/favicon.ico'
                 },
                 {
                     name: 'Faceit',
                     url: `https://www.faceit.com/en/search/players?q=${encodeURIComponent(persona || '')}`,
-                    icon: '<svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2L2 7v10l10 5 10-5V7l-10-5zm0 2.18L19.82 8 12 11.82 4.18 8 12 4.18zM4 9.69l7 3.5v7.12l-7-3.5V9.69zm16 0v7.12l-7 3.5v-7.12l7-3.5z"/></svg>'
+                    favicon: 'https://www.faceit.com/favicon.ico'
                 },
                 {
                     name: 'CSStats.gg',
                     url: `https://csstats.gg/player/${id64}`,
-                    icon: '<svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M3 3v18h18V3H3zm16 16H5V5h14v14zm-2-8h-3V8h-2v3H9v2h3v3h2v-3h3v-2z"/></svg>'
+                    favicon: 'https://csstats.gg/favicon.ico'
                 },
                 {
                     name: 'Leetify',
                     url: `https://leetify.com/app/profile/${id64}`,
-                    icon: '<svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M9 3L5 7l4 4V3zm6 0v8l4-4-4-4zm-6 8v8l4-4-4-4zm6 0l-4 4 4 4v-8z"/></svg>'
+                    favicon: 'https://leetify.com/favicon.ico'
                 }
             ];
             
-            els.profileLinks.innerHTML = links.map(link => 
-                `<a href="${link.url}" target="_blank" rel="noopener noreferrer" 
-                    title="${link.name}" 
-                    class="inline-flex items-center justify-center w-6 h-6 rounded hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors">
-                    ${link.icon}
-                </a>`
-            ).join('');
+            // Clear existing links and create new ones using DOM API to prevent XSS
+            els.profileLinks.innerHTML = '';
+            links.forEach(link => {
+                const a = document.createElement('a');
+                a.href = link.url;
+                a.target = '_blank';
+                a.rel = 'noopener noreferrer';
+                a.title = link.name;
+                a.className = 'inline-flex items-center justify-center w-6 h-6 rounded hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors';
+                
+                const img = document.createElement('img');
+                img.src = link.favicon;
+                img.alt = link.name;
+                img.className = 'w-4 h-4';
+                img.style.imageRendering = 'auto';
+                
+                a.appendChild(img);
+                els.profileLinks.appendChild(a);
+            });
         } else {
             els.profileLinks.innerHTML = '';
         }
