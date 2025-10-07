@@ -72,7 +72,10 @@
     </section>
 
     <section id="profileSection" class="mt-6 bg-white dark:bg-slate-800 rounded-2xl shadow-sm ring-1 ring-slate-200 dark:ring-slate-700 p-4 sm:p-6">
-        <a id="persona" href="#" target="_blank" rel="noopener noreferrer" class="friend-name block text-lg font-semibold truncate hover:underline">Account Summary</a>
+        <div class="flex items-center gap-2">
+            <a id="persona" href="#" target="_blank" rel="noopener noreferrer" class="friend-name text-lg font-semibold truncate hover:underline">Account Summary</a>
+            <div id="profileLinks" class="flex items-center gap-1.5 flex-shrink-0"></div>
+        </div>
         <div id="profileSpinner" class="hidden flex items-center justify-center py-8">
             <div class="spinner"></div>
         </div>
@@ -204,6 +207,7 @@
         clearCacheBtn: document.getElementById('clearCacheBtn'),
         status: document.getElementById('status'),
         persona: document.getElementById('persona'),
+        profileLinks: document.getElementById('profileLinks'),
         vacStatus: document.getElementById('vacStatus'),
         accountAge: document.getElementById('accountAge'),
         friendCount: document.getElementById('friendCount'),
@@ -241,6 +245,7 @@
     function clearProfileSection() {
         els.persona.textContent = 'Account Summary';
         els.persona.href = '#';
+        els.profileLinks.innerHTML = '';
         els.vacStatus.textContent = '—';
         els.accountAge.textContent = '—';
         els.friendCount.textContent = '—';
@@ -494,6 +499,54 @@
         // Issue #16: Make persona heading link to Steam profile
         els.persona.textContent = persona || '—';
         els.persona.href = id64 ? `https://steamcommunity.com/profiles/${id64}` : '#';
+        
+        // Add icon links for various platforms
+        if (id64) {
+            const links = [
+                {
+                    name: 'Steam',
+                    url: `https://steamcommunity.com/profiles/${id64}`,
+                    favicon: 'https://steamcommunity.com/favicon.ico'
+                },
+                {
+                    name: 'Faceit',
+                    url: `https://www.faceit.com/en/search/players?q=${encodeURIComponent(persona || '')}`,
+                    favicon: 'https://www.faceit.com/favicon.ico'
+                },
+                {
+                    name: 'CSStats.gg',
+                    url: `https://csstats.gg/player/${id64}`,
+                    favicon: 'https://csstats.gg/favicon.ico'
+                },
+                {
+                    name: 'Leetify',
+                    url: `https://leetify.com/app/profile/${id64}`,
+                    favicon: 'https://leetify.com/favicon.ico'
+                }
+            ];
+            
+            // Clear existing links and create new ones using DOM API to prevent XSS
+            els.profileLinks.innerHTML = '';
+            links.forEach(link => {
+                const a = document.createElement('a');
+                a.href = link.url;
+                a.target = '_blank';
+                a.rel = 'noopener noreferrer';
+                a.title = link.name;
+                a.className = 'inline-flex items-center justify-center w-6 h-6 rounded hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors';
+                
+                const img = document.createElement('img');
+                img.src = link.favicon;
+                img.alt = link.name;
+                img.className = 'w-4 h-4';
+                img.style.imageRendering = 'auto';
+                
+                a.appendChild(img);
+                els.profileLinks.appendChild(a);
+            });
+        } else {
+            els.profileLinks.innerHTML = '';
+        }
         
         // Issue #15: Merge VAC Status with ban count
         if (vacBanned) {
