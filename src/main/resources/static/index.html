@@ -41,6 +41,24 @@
             @apply inline-flex items-center px-2 py-0.5 text-xs font-medium rounded-full;
         }
 
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .spinner {
+            border: 3px solid rgba(148, 163, 184, 0.3);
+            border-top-color: rgb(59, 130, 246);
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 0.8s linear infinite;
+        }
+
+        .dark .spinner {
+            border-color: rgba(71, 85, 105, 0.3);
+            border-top-color: rgb(96, 165, 250);
+        }
+
     </style>
 </head>
 <body class="min-h-screen bg-slate-50 text-slate-800 dark:bg-slate-900 dark:text-slate-100">
@@ -82,41 +100,51 @@
         <div id="status" class="text-sm text-slate-700 dark:text-slate-300">—</div>
     </section>
 
-    <section class="mt-6 bg-white dark:bg-slate-800 rounded-2xl shadow-sm ring-1 ring-slate-200 dark:ring-slate-700 p-4 sm:p-6">
-        <a id="persona" href="#" target="_blank" rel="noopener noreferrer" class="friend-name block text-lg font-semibold truncate hover:underline">Account Summary</a>
-        <dl class="grid grid-cols-2 gap-3 text-sm mt-3">
-            <div>
-                <dt class="text-slate-500">VAC Status</dt>
-                <dd id="vacStatus">—</dd>
-            </div>
-            <div>
-                <dt class="text-slate-500">Account Age</dt>
-                <dd id="accountAge">—</dd>
-            </div>
-            <div>
-                <dt class="text-slate-500">Friends</dt>
-                <dd id="friendCount">—</dd>
-            </div>
-        </dl>
+    <section id="profileSection" class="mt-6 bg-white dark:bg-slate-800 rounded-2xl shadow-sm ring-1 ring-slate-200 dark:ring-slate-700 p-4 sm:p-6">
+        <div id="profileSpinner" class="hidden flex items-center justify-center py-8">
+            <div class="spinner"></div>
+        </div>
+        <div id="profileContent">
+            <a id="persona" href="#" target="_blank" rel="noopener noreferrer" class="friend-name block text-lg font-semibold truncate hover:underline">Account Summary</a>
+            <dl class="grid grid-cols-2 gap-3 text-sm mt-3">
+                <div>
+                    <dt class="text-slate-500">VAC Status</dt>
+                    <dd id="vacStatus">—</dd>
+                </div>
+                <div>
+                    <dt class="text-slate-500">Account Age</dt>
+                    <dd id="accountAge">—</dd>
+                </div>
+                <div>
+                    <dt class="text-slate-500">Friends</dt>
+                    <dd id="friendCount">—</dd>
+                </div>
+            </dl>
+        </div>
     </section>
 
-    <section class="mt-6 bg-white dark:bg-slate-800 rounded-2xl shadow-sm ring-1 ring-slate-200 dark:ring-slate-700 p-0">
+    <section id="friendsSection" class="mt-6 bg-white dark:bg-slate-800 rounded-2xl shadow-sm ring-1 ring-slate-200 dark:ring-slate-700 p-0">
         <div class="px-4 sm:px-6 py-4 flex items-center justify-between">
             <h2 class="text-lg font-semibold">Friends List</h2>
             <div id="listSummary" class="text-sm text-slate-500"></div>
         </div>
-        <div class="px-4 sm:px-6">
-            <div class="flex flex-wrap gap-2 text-sm">
-                <button data-filter="all" class="filter-btn px-3 py-1.5 rounded-lg ring-1 ring-slate-200 text-slate-700 dark:text-slate-200 bg-slate-200 text-slate-900 dark:bg-slate-700 dark:text-slate-100">
-                    All
-                </button>
-                <button data-filter="vac" class="filter-btn px-3 py-1.5 rounded-lg ring-1 ring-slate-200 text-slate-700 dark:text-slate-200">VAC-banned
-                </button>
-                <button data-filter="clean" class="filter-btn px-3 py-1.5 rounded-lg ring-1 ring-slate-200 text-slate-700 dark:text-slate-200">No VAC ban
-                </button>
-            </div>
+        <div id="friendsSpinner" class="hidden flex items-center justify-center py-8">
+            <div class="spinner"></div>
         </div>
-        <ul id="friendsList" class="divide-y divide-slate-100 dark:divide-slate-700 min-h-6"></ul>
+        <div id="friendsContent">
+            <div class="px-4 sm:px-6">
+                <div class="flex flex-wrap gap-2 text-sm">
+                    <button data-filter="all" class="filter-btn px-3 py-1.5 rounded-lg ring-1 ring-slate-200 text-slate-700 dark:text-slate-200 bg-slate-200 text-slate-900 dark:bg-slate-700 dark:text-slate-100">
+                        All
+                    </button>
+                    <button data-filter="vac" class="filter-btn px-3 py-1.5 rounded-lg ring-1 ring-slate-200 text-slate-700 dark:text-slate-200">VAC-banned
+                    </button>
+                    <button data-filter="clean" class="filter-btn px-3 py-1.5 rounded-lg ring-1 ring-slate-200 text-slate-700 dark:text-slate-200">No VAC ban
+                    </button>
+                </div>
+            </div>
+            <ul id="friendsList" class="divide-y divide-slate-100 dark:divide-slate-700 min-h-6"></ul>
+        </div>
     </section>
 </div>
 
@@ -181,7 +209,48 @@
         friendCount: document.getElementById('friendCount'),
         friendsList: document.getElementById('friendsList'),
         listSummary: document.getElementById('listSummary'),
+        profileSection: document.getElementById('profileSection'),
+        profileSpinner: document.getElementById('profileSpinner'),
+        profileContent: document.getElementById('profileContent'),
+        friendsSection: document.getElementById('friendsSection'),
+        friendsSpinner: document.getElementById('friendsSpinner'),
+        friendsContent: document.getElementById('friendsContent'),
     };
+
+    // Loading spinner helpers
+    function showProfileLoading() {
+        els.profileContent.classList.add('hidden');
+        els.profileSpinner.classList.remove('hidden');
+    }
+
+    function hideProfileLoading() {
+        els.profileSpinner.classList.add('hidden');
+        els.profileContent.classList.remove('hidden');
+    }
+
+    function showFriendsLoading() {
+        els.friendsContent.classList.add('hidden');
+        els.friendsSpinner.classList.remove('hidden');
+    }
+
+    function hideFriendsLoading() {
+        els.friendsSpinner.classList.add('hidden');
+        els.friendsContent.classList.remove('hidden');
+    }
+
+    function clearProfileSection() {
+        els.persona.textContent = 'Account Summary';
+        els.persona.href = '#';
+        els.vacStatus.textContent = '—';
+        els.accountAge.textContent = '—';
+        els.friendCount.textContent = '—';
+    }
+
+    function clearFriendsSection() {
+        els.friendsList.innerHTML = '';
+        els.listSummary.textContent = '';
+    }
+
 
     // --- Cache Module ---
     const SteamCache = (function () {
@@ -491,6 +560,13 @@
 
     async function handleCheck() {
         els.checkBtn.disabled = true;
+        
+        // Clear and hide sections, show spinners
+        clearProfileSection();
+        clearFriendsSection();
+        showProfileLoading();
+        showFriendsLoading();
+        
         setStatus('Resolving profile…');
         try {
             const id64 = await resolveToSteamId64(els.input.value);
@@ -524,8 +600,10 @@
             if (friendIds.length === 0) {
                 const summary = {id64, persona, vacBans, vacBanned, friendCount, friendVacCount: 0, friendGameCount: 0, timeCreated, daysSinceLastBan};
                 renderSummary(summary);
+                hideProfileLoading();
                 setStatus('No friends found or friends list is private.');
                 renderFriendsList([]);
+                hideFriendsLoading();
                 els.checkBtn.disabled = false;
                 return;
             }
@@ -605,12 +683,16 @@
 
             const summary = {id64, persona, vacBans, vacBanned, friendCount, friendVacCount, friendGameCount, timeCreated, daysSinceLastBan};
             renderSummary(summary);
+            hideProfileLoading();
             renderFriendsList(friends);
+            hideFriendsLoading();
             
             setStatus('Done.');
         } catch (err) {
             console.error(err);
             setStatus(err && err.message ? err.message : 'Something went wrong.', 'error');
+            hideProfileLoading();
+            hideFriendsLoading();
         } finally {
             els.checkBtn.disabled = false;
         }
