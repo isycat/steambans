@@ -913,10 +913,14 @@
                 // Automatically trigger check
                 await handleCheck();
                 // Replace URL with resolved Steam ID64 if it was a vanity URL
-                const resolvedId64 = els.resolvedId.textContent;
-                if (resolvedId64 && resolvedId64 !== '—' && resolvedId64 !== steamId) {
-                    const newPath = '/' + encodeURIComponent(resolvedId64);
-                    window.history.replaceState({steamId: resolvedId64}, '', newPath);
+                try {
+                    const resolvedId64 = await resolveToSteamId64(steamId);
+                    if (resolvedId64 && resolvedId64 !== steamId) {
+                        const newPath = '/' + encodeURIComponent(resolvedId64);
+                        window.history.replaceState({steamId: resolvedId64}, '', newPath);
+                    }
+                } catch (e) {
+                    console.warn('Could not resolve Steam ID:', e);
                 }
             }
         }
