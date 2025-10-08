@@ -59,6 +59,7 @@ src/
 - Keep lines under 120 characters where reasonable
 - Add meaningful comments for complex logic, but prefer self-documenting code
 - Use Kotlin documentation comments (KDoc) for public APIs
+- We like trailing commas in kotlin and js
 
 ## Building and Testing
 
