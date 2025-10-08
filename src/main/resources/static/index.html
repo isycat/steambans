@@ -563,6 +563,7 @@
                                persona,
                                vacBans,
                                vacBanned,
+                               gameBans,
                                friendCount,
                                friendVacCount,
                                friendGameCount,
@@ -622,19 +623,27 @@
         }
 
         // Issue #15: Merge VAC Status with ban count
-        if (vacBanned) {
-            let banText = '';
-            if (vacBans > 0) {
-                banText = ` (${vacBans} prev`;
-                if (daysSinceLastBan > 0) {
-                    banText += `, ${daysSinceLastBan} days ago`;
-                }
-                banText += ')';
-            }
+        if (vacBanned || gameBans > 0) {
             els.vacStatus.innerHTML = '';
-            els.vacStatus.appendChild(fromTemplate('VACBadgeTemplate'))
-            els.vacStatus.append(banText)
-            // FIXME: game ban badge also, use template
+            if (vacBanned) {
+                let banText = '';
+                if (vacBans > 0) {
+                    banText = ` (${vacBans} prev`;
+                    if (daysSinceLastBan > 0) {
+                        banText += `, ${daysSinceLastBan} days ago`;
+                    }
+                    banText += ')';
+                }
+                els.vacStatus.appendChild(fromTemplate('VACBadgeTemplate'))
+                els.vacStatus.append(banText)
+            }
+            if (gameBans > 0) {
+                const gameBadge = fromTemplate('GameBanBadgeTemplate');
+                if (gameBans > 1) {
+                    gameBadge.textContent = `${gameBans} Game Bans`;
+                }
+                els.vacStatus.appendChild(gameBadge);
+            }
         } else {
             els.vacStatus.innerHTML = '';
             els.vacStatus.appendChild(fromTemplate('CleanBadgeTemplate'))
@@ -727,6 +736,7 @@
             const bSelf = (bansSelf && bansSelf.players && bansSelf.players[0]) || {};
             const vacBanned = !!bSelf.VACBanned;
             const vacBans = Number(bSelf.NumberOfVACBans || 0);
+            const gameBans = Number(bSelf.NumberOfGameBans || 0);
             const daysSinceLastBan = Number(bSelf.DaysSinceLastBan || 0);
 
             setStatus('Loading friends list…');
@@ -748,6 +758,7 @@
                     persona,
                     vacBans,
                     vacBanned,
+                    gameBans,
                     friendCount,
                     friendVacCount: 0,
                     friendGameCount: 0,
@@ -841,6 +852,7 @@
                 persona,
                 vacBans,
                 vacBanned,
+                gameBans,
                 friendCount,
                 friendVacCount,
                 friendGameCount,
