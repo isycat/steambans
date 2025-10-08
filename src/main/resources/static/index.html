@@ -558,7 +558,7 @@
                 }
                 banText += ')';
             }
-            els.vacStatus.innerHTML = `<span class="badge bg-rose-100 text-rose-700 ring-1 ring-rose-200">VAC Banned${banText}</span>`;
+            els.vacStatus.innerHTML = `<span class="badge bg-rose-100 text-rose-700 ring-1 ring-rose-200">VAC Banned</span>${banText}`;
         } else {
             els.vacStatus.innerHTML = '<span class="badge bg-emerald-100 text-emerald-700 ring-1 ring-emerald-200">No VAC Ban</span>';
         }
@@ -576,11 +576,13 @@
         
         // Issue #15: Merge Friends count with ban counts
         if (typeof friendCount === 'number') {
-            const vacText = (typeof friendVacCount === 'number' && friendVacCount > 0) ? `${friendVacCount} VAC ban${friendVacCount !== 1 ? 's' : ''}` : '';
-            const gameText = (typeof friendGameCount === 'number' && friendGameCount > 0) ? `${friendGameCount} game ban${friendGameCount !== 1 ? 's' : ''}` : '';
-            const banParts = [vacText, gameText].filter(x => x).join(', ');
-            const banSuffix = banParts ? ` (${banParts})` : '';
-            els.friendCount.textContent = `${friendCount}${banSuffix}`;
+            const vacText = (typeof friendVacCount === 'number' && friendVacCount > 0)
+                ? `<span class="badge bg-rose-100 text-rose-700 ring-1 ring-rose-200">${friendVacCount} VAC ban${friendVacCount !== 1 ? 's' : ''}</span>`
+                : '';
+            const gameText = (typeof friendGameCount === 'number' && friendGameCount > 0)
+                ? `<span class="badge bg-amber-100 text-rose-700 ring-1 ring-rose-200">${friendGameCount} game ban${friendGameCount !== 1 ? 's' : ''}</span>`
+                : '';
+            els.friendCount.innerHTML = `${friendCount} ${[vacText, gameText].filter(x => x).join(' ')}`;
         } else {
             els.friendCount.textContent = '—';
         }
