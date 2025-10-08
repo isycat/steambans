@@ -43,4 +43,12 @@ class SteambansApplicationTests {
         // Verify the page loads with the vanity name in the URL path
         assertTrue(response.body?.contains("profileInput") ?: false)
     }
+
+    @Test
+    fun faviconLinksArePresent() {
+        val response = restTemplate.getForEntity("/", String::class.java)
+        assertTrue(response.statusCode.is2xxSuccessful)
+        assertTrue(response.body?.contains("favicon.svg") ?: false)
+        assertTrue(response.body?.contains("favicon.ico") ?: false)
+    }
 }
