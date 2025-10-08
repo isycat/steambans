@@ -126,6 +126,18 @@
     </li>
 </template>
 
+<template id="CleanBadgeTpl">
+    <span class="badge bg-emerald-100 text-emerald-700 ring-1 ring-emerald-200">No Bans</span>
+</template>
+
+<template id="VACBadgeTpl">
+    <span class="badge bg-rose-100 text-rose-700 ring-1 ring-rose-200">VAC Ban</span>
+</template>
+
+<template id="GameBanBadgeTpl">
+    <span class="badge bg-rose-100 text-amber-700 ring-1 ring-amber-200">Game Ban</span>
+</template>
+
 <script>
     // Menu toggle logic
     (function () {
@@ -220,6 +232,12 @@
         friendsSpinner: document.getElementById('friendsSpinner'),
         friendsContent: document.getElementById('friendsContent'),
     };
+
+    const templates = {
+        vacBadgeTemplate: document.getElementById('VACBadgeTpl'),
+        gameBanBadgeTemplate: document.getElementById('GameBanBadgeTpl'),
+        cleanBadgeTemplate: document.getElementById('CleanBadgeTpl'),
+    }
 
     // Loading spinner helpers
     function showProfileLoading() {
@@ -558,9 +576,13 @@
                 }
                 banText += ')';
             }
-            els.vacStatus.innerHTML = `<span class="badge bg-rose-100 text-rose-700 ring-1 ring-rose-200">VAC Banned</span>${banText}`;
+            els.vacStatus.innerHTML = '';
+            els.vacStatus.appendChild(templates.vacBadgeTemplate.content.firstElementChild.cloneNode(true))
+            els.vacStatus.append(banText)
+            // FIXME: game ban badge also, use template
         } else {
-            els.vacStatus.innerHTML = '<span class="badge bg-emerald-100 text-emerald-700 ring-1 ring-emerald-200">No VAC Ban</span>';
+            els.vacStatus.innerHTML = '';
+            els.vacStatus.appendChild(templates.cleanBadgeTemplate.content.firstElementChild.cloneNode(true))
         }
         
         // Issue #14: Display account age
@@ -580,7 +602,7 @@
                 ? `<span class="badge bg-rose-100 text-rose-700 ring-1 ring-rose-200">${friendVacCount} VAC ban${friendVacCount !== 1 ? 's' : ''}</span>`
                 : '';
             const gameText = (typeof friendGameCount === 'number' && friendGameCount > 0)
-                ? `<span class="badge bg-amber-100 text-rose-700 ring-1 ring-rose-200">${friendGameCount} game ban${friendGameCount !== 1 ? 's' : ''}</span>`
+                ? `<span class="badge bg-amber-100 text-rose-700 ring-1 ring-rose-200">${friendGameCount} Game Ban${friendGameCount !== 1 ? 's' : ''}</span>`
                 : '';
             els.friendCount.innerHTML = `${friendCount} ${[vacText, gameText].filter(x => x).join(' ')}`;
         } else {
@@ -604,8 +626,7 @@
             a.dataset.steamid = f.steamid;
             a.addEventListener('click', (e) => {
                 e.preventDefault();
-                const steamId = e.currentTarget.dataset.steamid;
-                els.input.value = steamId;
+                els.input.value = e.currentTarget.dataset.steamid;
                 handleCheckWithUrl();
             });
             
@@ -649,7 +670,7 @@
             const daysSinceLastBan = Number(bSelf.DaysSinceLastBan || 0);
 
             setStatus('Loading friends list…');
-            let friendIds = [];
+            let friendIds;
             try {
                 const friendsRes = await api('/ISteamUser/GetFriendList/v1/', {steamid: id64, relationship: 'friend'});
                 const raw = friendsRes && friendsRes.friendslist && friendsRes.friendslist.friends;
