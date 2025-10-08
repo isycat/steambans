@@ -91,7 +91,7 @@
                 </div>
                 <div>
                     <dt class="text-slate-500">Friends</dt>
-                    <dd id="friendCount">—</dd>
+                    <dd id="friendCount" class="flex items-center gap-2 shrink-0">—</dd>
                 </div>
             </dl>
         </div>
@@ -126,15 +126,15 @@
     </li>
 </template>
 
-<template id="CleanBadgeTpl">
+<template id="CleanBadgeTemplate">
     <span class="badge bg-emerald-100 text-emerald-700 ring-1 ring-emerald-200">No Bans</span>
 </template>
 
-<template id="VACBadgeTpl">
+<template id="VACBadgeTemplate">
     <span class="badge bg-rose-100 text-rose-700 ring-1 ring-rose-200">VAC Ban</span>
 </template>
 
-<template id="GameBanBadgeTpl">
+<template id="GameBanBadgeTemplate">
     <span class="badge bg-rose-100 text-amber-700 ring-1 ring-amber-200">Game Ban</span>
 </template>
 
@@ -233,10 +233,21 @@
         friendsContent: document.getElementById('friendsContent'),
     };
 
-    const templates = {
-        vacBadgeTemplate: document.getElementById('VACBadgeTpl'),
-        gameBanBadgeTemplate: document.getElementById('GameBanBadgeTpl'),
-        cleanBadgeTemplate: document.getElementById('CleanBadgeTpl'),
+    const fromTemplate = (templateId, data = {}) => {
+        const el = document.getElementById(templateId).content.firstElementChild.cloneNode(true);
+        if (!el) throw new Error(`Template ${templateId} not found`);
+        if (data && typeof data === 'object') {
+            for (const [k, v] of Object.entries(data)) {
+                if (k === 'children') {
+                    for (const child of v) {
+                        el.appendChild(child);
+                    }
+                } else {
+                    el.setAttribute(k, v);
+                }
+            }
+        }
+        return el;
     }
 
     // Loading spinner helpers
@@ -577,12 +588,12 @@
                 banText += ')';
             }
             els.vacStatus.innerHTML = '';
-            els.vacStatus.appendChild(templates.vacBadgeTemplate.content.firstElementChild.cloneNode(true))
+            els.vacStatus.appendChild(fromTemplate('VACBadgeTemplate'))
             els.vacStatus.append(banText)
             // FIXME: game ban badge also, use template
         } else {
             els.vacStatus.innerHTML = '';
-            els.vacStatus.appendChild(templates.cleanBadgeTemplate.content.firstElementChild.cloneNode(true))
+            els.vacStatus.appendChild(fromTemplate('CleanBadgeTemplate'))
         }
         
         // Issue #14: Display account age
@@ -598,13 +609,18 @@
         
         // Issue #15: Merge Friends count with ban counts
         if (typeof friendCount === 'number') {
-            const vacText = (typeof friendVacCount === 'number' && friendVacCount > 0)
-                ? `<span class="badge bg-rose-100 text-rose-700 ring-1 ring-rose-200">${friendVacCount} VAC ban${friendVacCount !== 1 ? 's' : ''}</span>`
-                : '';
-            const gameText = (typeof friendGameCount === 'number' && friendGameCount > 0)
-                ? `<span class="badge bg-amber-100 text-rose-700 ring-1 ring-rose-200">${friendGameCount} Game Ban${friendGameCount !== 1 ? 's' : ''}</span>`
-                : '';
-            els.friendCount.innerHTML = `${friendCount} ${[vacText, gameText].filter(x => x).join(' ')}`;
+            els.friendCount.innerHTML = '';
+            els.friendCount.append(`${friendCount}`)
+            if (typeof friendVacCount === 'number' && friendVacCount > 0) {
+                const vacBadge = fromTemplate('VACBadgeTemplate');
+                vacBadge.textContent = `${friendVacCount} VAC ban${friendVacCount !== 1 ? 's' : ''}`;
+                els.friendCount.appendChild(vacBadge);
+            }
+            if (typeof friendGameCount === 'number' && friendGameCount > 0) {
+                const gameBadge = fromTemplate('GameBanBadgeTemplate');
+                gameBadge.textContent = `${friendGameCount} Game Ban${friendGameCount !== 1 ? 's' : ''}`;
+                els.friendCount.appendChild(gameBadge);
+            }
         } else {
             els.friendCount.textContent = '—';
         }
