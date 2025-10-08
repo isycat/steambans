@@ -232,7 +232,23 @@
         friendsSpinner: document.getElementById('friendsSpinner'),
         friendsContent: document.getElementById('friendsContent'),
     };
-
+    /**
+     * Creates an element from an HTML template and optionally sets its attributes/children
+     *
+     * @param {string} templateId - The ID of the template element to clone
+     * @param {Object} [data={}] - Optional data to configure the cloned element
+     * @param {Object.<string, string>} data - Key-value pairs of attributes to set on the element
+     * @param {Node[]} [data.children] - Child nodes to append to the cloned element
+     * @returns {Element} The cloned and configured element
+     * @throws {Error} If template with given ID is not found
+     *
+     * Example usage:
+     * fromTemplate('myTemplate', {
+     *   id: 'newId',
+     *   class: 'my-class',
+     *   children: [childElement1, childElement2],
+     * });
+     */
     const fromTemplate = (templateId, data = {}) => {
         const el = document.getElementById(templateId).content.firstElementChild.cloneNode(true);
         if (!el) throw new Error(`Template ${templateId} not found`);
