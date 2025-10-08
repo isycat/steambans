@@ -6,7 +6,7 @@
     <title>Steam VAC & Friends Checker</title>
     <script>
         // Set initial theme early to avoid flash and default to dark
-        (function() {
+        (function () {
             try {
                 const stored = localStorage.getItem('theme');
                 if (stored === 'light') {
@@ -24,20 +24,25 @@
 <body class="min-h-screen bg-slate-50 text-slate-800 dark:bg-slate-900 dark:text-slate-100">
 <!-- Hamburger Menu Button -->
 <div class="fixed top-2 right-2 z-50">
-    <button id="menuToggle" type="button" aria-label="Menu" aria-expanded="false" class="inline-flex items-center justify-center w-9 h-9 rounded-full border border-slate-300 bg-white text-slate-700 shadow-sm hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700">
+    <button id="menuToggle" type="button" aria-label="Menu" aria-expanded="false"
+            class="inline-flex items-center justify-center w-9 h-9 rounded-full border border-slate-300 bg-white text-slate-700 shadow-sm hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700">
         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path>
         </svg>
     </button>
     <!-- Dropdown Menu -->
-    <div id="menuDropdown" class="hidden absolute right-0 mt-2 w-48 rounded-lg border border-slate-300 bg-white shadow-lg dark:border-slate-600 dark:bg-slate-800" style="display: none;">
+    <div id="menuDropdown"
+         class="hidden absolute right-0 mt-2 w-48 rounded-lg border border-slate-300 bg-white shadow-lg dark:border-slate-600 dark:bg-slate-800"
+         style="display: none;">
         <div class="py-1">
-            <button id="themeToggle" type="button" class="w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-700 flex items-center gap-2">
+            <button id="themeToggle" type="button"
+                    class="w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-700 flex items-center gap-2">
                 <span class="sun">☀️</span>
                 <span class="moon hidden">🌙</span>
                 <span class="theme-text">Switch to light mode</span>
             </button>
-            <button id="clearCacheBtn" type="button" class="w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-700">
+            <button id="clearCacheBtn" type="button"
+                    class="w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-700">
                 Clear Cache
             </button>
         </div>
@@ -45,13 +50,15 @@
 </div>
 <div class="max-w-4xl mx-auto p-4 sm:p-6">
     <header class="mb-6">
-        <h1 class="text-2xl sm:text-3xl font-bold tracking-tight"><a href="/" class="hover:underline">Steam VAC & Friends Checker</a></h1>
+        <h1 class="text-2xl sm:text-3xl font-bold tracking-tight"><a href="/" class="hover:underline">Steam VAC &
+            Friends Checker</a></h1>
         <p class="text-sm text-slate-600 mt-1">Enter a Steam profile <span class="font-medium">vanity name</span>, a
             full <span class="font-medium">profile URL</span>, or a <span class="font-medium">Steam ID</span>
             (64/32/SteamID/SteamID3).</p>
     </header>
 
-    <section class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm ring-1 ring-slate-200 dark:ring-slate-700 p-4 sm:p-6 space-y-4">
+    <section
+            class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm ring-1 ring-slate-200 dark:ring-slate-700 p-4 sm:p-6 space-y-4">
         <div>
             <label class="block">
                 <span class="text-sm font-medium mb-1 block">Steam Profile (name, URL, or ID)</span>
@@ -71,10 +78,12 @@
         <div id="status" class="text-sm text-slate-700 dark:text-slate-300">—</div>
     </section>
 
-    <section id="profileSection" class="mt-6 bg-white dark:bg-slate-800 rounded-2xl shadow-sm ring-1 ring-slate-200 dark:ring-slate-700 p-4 sm:p-6">
-        <div class="flex items-center gap-2">
-            <a id="persona" href="#" target="_blank" rel="noopener noreferrer" class="friend-name text-lg font-semibold truncate hover:underline">Account Summary</a>
-            <div id="profileLinks" class="flex items-center gap-1.5 flex-shrink-0"></div>
+    <section id="profileSection"
+             class="mt-6 bg-white dark:bg-slate-800 rounded-2xl shadow-sm ring-1 ring-slate-200 dark:ring-slate-700 p-4 sm:p-6">
+        <div class="flex items-center justify-between gap-2">
+            <a id="persona" href="#" target="_blank" rel="noopener noreferrer"
+               class="friend-name text-lg font-semibold truncate hover:underline">Account Summary</a>
+            <div id="profileLinks" class="flex items-center gap-1 flex-shrink-0"></div>
         </div>
         <div id="profileSpinner" class="hidden flex items-center justify-center py-8">
             <div class="spinner"></div>
@@ -82,7 +91,7 @@
         <div id="profileContent">
             <dl class="grid grid-cols-2 gap-3 text-sm mt-3">
                 <div>
-                    <dt class="text-slate-500">VAC Status</dt>
+                    <dt class="text-slate-500">Ban Status</dt>
                     <dd id="vacStatus">—</dd>
                 </div>
                 <div>
@@ -91,13 +100,14 @@
                 </div>
                 <div>
                     <dt class="text-slate-500">Friends</dt>
-                    <dd id="friendCount">—</dd>
+                    <dd id="friendCount" class="flex items-center gap-2 shrink-0">—</dd>
                 </div>
             </dl>
         </div>
     </section>
 
-    <section id="friendsSection" class="mt-6 bg-white dark:bg-slate-800 rounded-2xl shadow-sm ring-1 ring-slate-200 dark:ring-slate-700 p-0">
+    <section id="friendsSection"
+             class="mt-6 bg-white dark:bg-slate-800 rounded-2xl shadow-sm ring-1 ring-slate-200 dark:ring-slate-700 p-0">
         <div class="px-4 sm:px-6 py-4 flex items-center justify-between">
             <h2 class="text-lg font-semibold">Friends List</h2>
             <div id="listSummary" class="text-sm text-slate-500"></div>
@@ -126,14 +136,26 @@
     </li>
 </template>
 
+<template id="CleanBadgeTemplate">
+    <span class="badge bg-emerald-100 text-emerald-700 ring-1 ring-emerald-200">No Bans</span>
+</template>
+
+<template id="VACBadgeTemplate">
+    <span class="badge bg-rose-100 text-rose-700 ring-1 ring-rose-200">VAC Ban</span>
+</template>
+
+<template id="GameBanBadgeTemplate">
+    <span class="badge bg-rose-100 text-amber-700 ring-1 ring-amber-200">Game Ban</span>
+</template>
+
 <script>
     // Menu toggle logic
     (function () {
         const menuToggle = document.getElementById('menuToggle');
         const menuDropdown = document.getElementById('menuDropdown');
-        
+
         if (!menuToggle || !menuDropdown) return;
-        
+
         menuToggle.addEventListener('click', (e) => {
             e.stopPropagation();
             const isHidden = menuDropdown.style.display === 'none' || menuDropdown.classList.contains('hidden');
@@ -147,7 +169,7 @@
                 menuToggle.setAttribute('aria-expanded', 'false');
             }
         });
-        
+
         // Close menu when clicking outside
         document.addEventListener('click', (e) => {
             if (!menuDropdown.contains(e.target) && !menuToggle.contains(e.target)) {
@@ -156,7 +178,7 @@
                 menuToggle.setAttribute('aria-expanded', 'false');
             }
         });
-        
+
         // Close menu when any menu item is clicked
         menuDropdown.addEventListener('click', (e) => {
             if (e.target.closest('button')) {
@@ -171,7 +193,11 @@
     (function () {
         const btn = document.getElementById('themeToggle');
         if (!btn) return;
-        function isDark() { return document.documentElement.classList.contains('dark'); }
+
+        function isDark() {
+            return document.documentElement.classList.contains('dark');
+        }
+
         function updateIcon() {
             const sun = btn.querySelector('.sun');
             const moon = btn.querySelector('.moon');
@@ -188,10 +214,14 @@
                 if (text) text.textContent = 'Switch to dark mode';
             }
         }
+
         btn.addEventListener('click', () => {
             const wasDark = isDark();
             document.documentElement.classList.toggle('dark', !wasDark);
-            try { localStorage.setItem('theme', wasDark ? 'light' : 'dark'); } catch (e) {}
+            try {
+                localStorage.setItem('theme', wasDark ? 'light' : 'dark');
+            } catch (e) {
+            }
             updateIcon();
         });
         // Initialize correct icon state on load
@@ -220,6 +250,39 @@
         friendsSpinner: document.getElementById('friendsSpinner'),
         friendsContent: document.getElementById('friendsContent'),
     };
+    /**
+     * Creates an element from an HTML template and optionally sets its attributes/children
+     *
+     * @param {string} templateId - The ID of the template element to clone
+     * @param {Object} [data={}] - Optional data to configure the cloned element
+     * @param {Object.<string, string>} data - Key-value pairs of attributes to set on the element
+     * @param {Node[]} [data.children] - Child nodes to append to the cloned element
+     * @returns {Element} The cloned and configured element
+     * @throws {Error} If template with given ID is not found
+     *
+     * Example usage:
+     * fromTemplate('myTemplate', {
+     *   id: 'newId',
+     *   class: 'my-class',
+     *   children: [childElement1, childElement2],
+     * });
+     */
+    const fromTemplate = (templateId, data = {}) => {
+        const el = document.getElementById(templateId).content.firstElementChild.cloneNode(true);
+        if (!el) throw new Error(`Template ${templateId} not found`);
+        if (data && typeof data === 'object') {
+            for (const [k, v] of Object.entries(data)) {
+                if (k === 'children') {
+                    for (const child of v) {
+                        el.appendChild(child);
+                    }
+                } else {
+                    el.setAttribute(k, v);
+                }
+            }
+        }
+        return el;
+    }
 
     // Loading spinner helpers
     function showProfileLoading() {
@@ -302,7 +365,7 @@
             // Remove existing entry if present
             const filtered = index.filter(entry => entry.id !== steamId64);
             // Add new entry
-            filtered.push({ id: steamId64, timestamp });
+            filtered.push({id: steamId64, timestamp});
             saveCacheIndex(filtered);
         }
 
@@ -311,13 +374,13 @@
                 const index = getCacheIndex();
                 // Sort by timestamp ascending (oldest first)
                 index.sort((a, b) => a.timestamp - b.timestamp);
-                
+
                 // Remove oldest entries
                 const toRemove = index.slice(0, Math.min(count, index.length));
                 for (let i = 0; i < toRemove.length; i++) {
                     localStorage.removeItem(getCacheKey(toRemove[i].id));
                 }
-                
+
                 // Update index to remove evicted entries
                 const remaining = index.slice(toRemove.length);
                 saveCacheIndex(remaining);
@@ -329,7 +392,7 @@
         function setFriend(steamId64, friendData) {
             try {
                 const timestamp = Date.now();
-                
+
                 // Check if we need to evict entries before adding a new one
                 const index = getCacheIndex();
                 if (index.length >= MAX_CACHE_ENTRIES) {
@@ -337,13 +400,13 @@
                     const toEvict = Math.max(1, Math.floor(MAX_CACHE_ENTRIES * 0.1));
                     evictOldestEntries(toEvict);
                 }
-                
+
                 const cacheEntry = {
                     timestamp,
                     data: friendData
                 };
                 localStorage.setItem(getCacheKey(steamId64), JSON.stringify(cacheEntry));
-                
+
                 // Update index
                 addToIndex(steamId64, timestamp);
             } catch (e) {
@@ -355,17 +418,17 @@
             try {
                 const cached = localStorage.getItem(getCacheKey(steamId64));
                 if (!cached) return null;
-                
+
                 const cacheEntry = JSON.parse(cached);
                 const age = Date.now() - cacheEntry.timestamp;
-                
+
                 if (age > CACHE_TTL_MS) {
                     // Expired, remove it
                     localStorage.removeItem(getCacheKey(steamId64));
                     removeFromIndex(steamId64);
                     return null;
                 }
-                
+
                 return cacheEntry.data;
             } catch (e) {
                 console.warn('Failed to read cache:', e);
@@ -376,7 +439,7 @@
         function getFriends(steamIds) {
             const cached = {};
             const missing = [];
-            
+
             for (let i = 0; i < steamIds.length; i++) {
                 const id = steamIds[i];
                 const data = getFriend(id);
@@ -386,8 +449,8 @@
                     missing.push(id);
                 }
             }
-            
-            return { cached, missing };
+
+            return {cached, missing};
         }
 
         function clear() {
@@ -406,7 +469,7 @@
             }
         }
 
-        return { setFriend, getFriend, getFriends, clear };
+        return {setFriend, getFriend, getFriends, clear};
     })();
 
     function setStatus(msg, kind = 'info') {
@@ -495,11 +558,22 @@
         return out;
     }
 
-    function renderSummary({id64, persona, vacBans, vacBanned, friendCount, friendVacCount, friendGameCount, timeCreated, daysSinceLastBan}) {
+    function renderSummary({
+                               id64,
+                               persona,
+                               vacBans,
+                               vacBanned,
+                               gameBans,
+                               friendCount,
+                               friendVacCount,
+                               friendGameCount,
+                               timeCreated,
+                               daysSinceLastBan
+                           }) {
         // Issue #16: Make persona heading link to Steam profile
         els.persona.textContent = persona || '—';
         els.persona.href = id64 ? `https://steamcommunity.com/profiles/${id64}` : '#';
-        
+
         // Add icon links for various platforms
         if (id64) {
             const links = [
@@ -524,7 +598,7 @@
                     favicon: 'https://leetify.com/favicon.ico'
                 }
             ];
-            
+
             // Clear existing links and create new ones using DOM API to prevent XSS
             els.profileLinks.innerHTML = '';
             links.forEach(link => {
@@ -534,53 +608,72 @@
                 a.rel = 'noopener noreferrer';
                 a.title = link.name;
                 a.className = 'inline-flex items-center justify-center w-6 h-6 rounded hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors';
-                
+
                 const img = document.createElement('img');
                 img.src = link.favicon;
                 img.alt = link.name;
                 img.className = 'w-4 h-4';
                 img.style.imageRendering = 'auto';
-                
+
                 a.appendChild(img);
                 els.profileLinks.appendChild(a);
             });
         } else {
             els.profileLinks.innerHTML = '';
         }
-        
+
         // Issue #15: Merge VAC Status with ban count
-        if (vacBanned) {
-            let banText = '';
-            if (vacBans > 0) {
-                banText = ` (${vacBans} prev`;
-                if (daysSinceLastBan > 0) {
-                    banText += `, ${daysSinceLastBan} days ago`;
+        if (vacBanned || gameBans > 0) {
+            els.vacStatus.innerHTML = '';
+            if (vacBanned) {
+                let banText = '';
+                if (vacBans > 0) {
+                    banText = ` (${vacBans} prev`;
+                    if (daysSinceLastBan > 0) {
+                        banText += `, ${daysSinceLastBan} days ago`;
+                    }
+                    banText += ')';
                 }
-                banText += ')';
+                els.vacStatus.appendChild(fromTemplate('VACBadgeTemplate'))
+                els.vacStatus.append(banText)
             }
-            els.vacStatus.innerHTML = `<span class="badge bg-rose-100 text-rose-700 ring-1 ring-rose-200">VAC Banned${banText}</span>`;
+            if (gameBans > 0) {
+                const gameBadge = fromTemplate('GameBanBadgeTemplate');
+                if (gameBans > 1) {
+                    gameBadge.textContent = `${gameBans} Game Bans`;
+                }
+                els.vacStatus.appendChild(gameBadge);
+            }
         } else {
-            els.vacStatus.innerHTML = '<span class="badge bg-emerald-100 text-emerald-700 ring-1 ring-emerald-200">No VAC Ban</span>';
+            els.vacStatus.innerHTML = '';
+            els.vacStatus.appendChild(fromTemplate('CleanBadgeTemplate'))
         }
-        
+
         // Issue #14: Display account age
         if (timeCreated) {
             const date = new Date(timeCreated * 1000);
             const now = new Date();
             const years = Math.floor((now - date) / (365.25 * 24 * 60 * 60 * 1000));
-            const formattedDate = date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+            const formattedDate = date.toLocaleDateString(undefined, {year: 'numeric', month: 'short', day: 'numeric'});
             els.accountAge.textContent = `${formattedDate} (${years} years)`;
         } else {
             els.accountAge.textContent = '—';
         }
-        
+
         // Issue #15: Merge Friends count with ban counts
         if (typeof friendCount === 'number') {
-            const vacText = (typeof friendVacCount === 'number' && friendVacCount > 0) ? `${friendVacCount} VAC ban${friendVacCount !== 1 ? 's' : ''}` : '';
-            const gameText = (typeof friendGameCount === 'number' && friendGameCount > 0) ? `${friendGameCount} game ban${friendGameCount !== 1 ? 's' : ''}` : '';
-            const banParts = [vacText, gameText].filter(x => x).join(', ');
-            const banSuffix = banParts ? ` (${banParts})` : '';
-            els.friendCount.textContent = `${friendCount}${banSuffix}`;
+            els.friendCount.innerHTML = '';
+            els.friendCount.append(`${friendCount}`)
+            if (typeof friendVacCount === 'number' && friendVacCount > 0) {
+                const vacBadge = fromTemplate('VACBadgeTemplate');
+                vacBadge.textContent = `${friendVacCount} VAC ban${friendVacCount !== 1 ? 's' : ''}`;
+                els.friendCount.appendChild(vacBadge);
+            }
+            if (typeof friendGameCount === 'number' && friendGameCount > 0) {
+                const gameBadge = fromTemplate('GameBanBadgeTemplate');
+                gameBadge.textContent = `${friendGameCount} Game Ban${friendGameCount !== 1 ? 's' : ''}`;
+                els.friendCount.appendChild(gameBadge);
+            }
         } else {
             els.friendCount.textContent = '—';
         }
@@ -594,7 +687,7 @@
             const li = tpl.content.firstElementChild.cloneNode(true);
             li.dataset.vac = f.vacBanned ? 'true' : 'false';
             li.dataset.game = f.gameBanned ? 'true' : 'false';
-            
+
             // Issue #13: Main text uses deep links (no page refresh)
             const a = li.querySelector('.friend-name');
             a.textContent = f.personaName || '(unknown)';
@@ -602,15 +695,14 @@
             a.dataset.steamid = f.steamid;
             a.addEventListener('click', (e) => {
                 e.preventDefault();
-                const steamId = e.currentTarget.dataset.steamid;
-                els.input.value = steamId;
+                els.input.value = e.currentTarget.dataset.steamid;
                 handleCheckWithUrl();
             });
-            
+
             // Issue #13: Steam ID subtext links to Steam profile
             const idEl = li.querySelector('.friend-id');
             idEl.innerHTML = `<a href="${f.profileUrl || ('https://steamcommunity.com/profiles/' + f.steamid)}" target="_blank" rel="noopener noreferrer" class="hover:underline">${f.steamid}</a>`;
-            
+
             const vac = li.querySelector('.vac-badge');
             const game = li.querySelector('.game-badge');
             if (f.vacBanned) vac.classList.remove('hidden');
@@ -622,17 +714,17 @@
 
     async function handleCheck() {
         els.checkBtn.disabled = true;
-        
+
         // Clear and hide sections, show spinners
         clearProfileSection();
         clearFriendsSection();
         showProfileLoading();
         showFriendsLoading();
-        
+
         setStatus('Resolving profile…');
         try {
             const id64 = await resolveToSteamId64(els.input.value);
-            
+
             setStatus('Fetching account details…');
 
             const sum = await api('/ISteamUser/GetPlayerSummaries/v2/', {steamids: id64});
@@ -644,10 +736,11 @@
             const bSelf = (bansSelf && bansSelf.players && bansSelf.players[0]) || {};
             const vacBanned = !!bSelf.VACBanned;
             const vacBans = Number(bSelf.NumberOfVACBans || 0);
+            const gameBans = Number(bSelf.NumberOfGameBans || 0);
             const daysSinceLastBan = Number(bSelf.DaysSinceLastBan || 0);
 
             setStatus('Loading friends list…');
-            let friendIds = [];
+            let friendIds;
             try {
                 const friendsRes = await api('/ISteamUser/GetFriendList/v1/', {steamid: id64, relationship: 'friend'});
                 const raw = friendsRes && friendsRes.friendslist && friendsRes.friendslist.friends;
@@ -660,7 +753,18 @@
             const friendCount = friendIds.length;
 
             if (friendIds.length === 0) {
-                const summary = {id64, persona, vacBans, vacBanned, friendCount, friendVacCount: 0, friendGameCount: 0, timeCreated, daysSinceLastBan};
+                const summary = {
+                    id64,
+                    persona,
+                    vacBans,
+                    vacBanned,
+                    gameBans,
+                    friendCount,
+                    friendVacCount: 0,
+                    friendGameCount: 0,
+                    timeCreated,
+                    daysSinceLastBan
+                };
                 renderSummary(summary);
                 hideProfileLoading();
                 setStatus('No friends found or friends list is private.');
@@ -674,21 +778,21 @@
             const cacheResult = SteamCache.getFriends(friendIds);
             const cachedFriends = cacheResult.cached;
             const missingIds = cacheResult.missing;
-            
+
             const cachedCount = Object.keys(cachedFriends).length;
             if (cachedCount > 0) {
                 setStatus(`Loaded ${cachedCount} friends from cache, fetching ${missingIds.length} from API…`);
             } else {
                 setStatus(`Fetching ${friendIds.length} friends (summaries & bans)…`);
             }
-            
+
             // Fetch missing friends from API
             const allSummaries = [];
             const allBans = [];
-            
+
             if (missingIds.length > 0) {
                 const chunks = chunk(missingIds, 50);
-                
+
                 for (let i = 0; i < chunks.length; i++) {
                     const ids = chunks[i];
                     const data = await api('/ISteamUser/GetPlayerSummaries/v2/', {steamids: ids.join(',')});
@@ -715,7 +819,7 @@
                 if (cachedFriends[id]) {
                     return cachedFriends[id];
                 }
-                
+
                 // Otherwise, build from API response
                 const s = byIdSummary.get(id) || {};
                 const b = bansById.get(id) || {};
@@ -726,10 +830,10 @@
                     vacBanned: !!b.VACBanned,
                     gameBanned: (b.NumberOfGameBans || 0) > 0,
                 };
-                
+
                 // Cache this friend for future use
                 SteamCache.setFriend(id, friendData);
-                
+
                 return friendData;
             });
 
@@ -743,12 +847,23 @@
             const friendVacCount = friends.filter(f => f.vacBanned).length;
             const friendGameCount = friends.filter(f => f.gameBanned).length;
 
-            const summary = {id64, persona, vacBans, vacBanned, friendCount, friendVacCount, friendGameCount, timeCreated, daysSinceLastBan};
+            const summary = {
+                id64,
+                persona,
+                vacBans,
+                vacBanned,
+                gameBans,
+                friendCount,
+                friendVacCount,
+                friendGameCount,
+                timeCreated,
+                daysSinceLastBan
+            };
             renderSummary(summary);
             hideProfileLoading();
             renderFriendsList(friends);
             hideFriendsLoading();
-            
+
             setStatus('Done.');
         } catch (err) {
             console.error(err);
@@ -810,10 +925,14 @@
                 // Automatically trigger check
                 await handleCheck();
                 // Replace URL with resolved Steam ID64 if it was a vanity URL
-                const resolvedId64 = els.resolvedId.textContent;
-                if (resolvedId64 && resolvedId64 !== '—' && resolvedId64 !== steamId) {
-                    const newPath = '/' + encodeURIComponent(resolvedId64);
-                    window.history.replaceState({steamId: resolvedId64}, '', newPath);
+                try {
+                    const resolvedId64 = await resolveToSteamId64(steamId);
+                    if (resolvedId64 && resolvedId64 !== steamId) {
+                        const newPath = '/' + encodeURIComponent(resolvedId64);
+                        window.history.replaceState({steamId: resolvedId64}, '', newPath);
+                    }
+                } catch (e) {
+                    console.warn('Could not resolve Steam ID:', e);
                 }
             }
         }
