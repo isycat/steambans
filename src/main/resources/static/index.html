@@ -103,10 +103,6 @@
                     <dt class="text-slate-500">Account Age</dt>
                     <dd id="accountAge">—</dd>
                 </div>
-                <div>
-                    <dt class="text-slate-500">Friends</dt>
-                    <dd id="friendCount" class="flex items-center gap-2 shrink-0">—</dd>
-                </div>
             </dl>
         </div>
     </section>
@@ -115,7 +111,7 @@
              class="mt-6 bg-white dark:bg-slate-800 rounded-2xl shadow-sm ring-1 ring-slate-200 dark:ring-slate-700 p-0">
         <div class="px-4 sm:px-6 py-4 flex items-center justify-between">
             <h2 class="text-lg font-semibold">Friends List</h2>
-            <div id="listSummary" class="text-sm text-slate-500"></div>
+            <div id="listSummary" class="flex items-center gap-2 text-sm text-slate-500"></div>
         </div>
         <div id="friendsSpinner" class="hidden flex items-center justify-center py-8">
             <div class="spinner"></div>
@@ -245,7 +241,6 @@
         profileLinks: document.getElementById('profileLinks'),
         vacStatus: document.getElementById('vacStatus'),
         accountAge: document.getElementById('accountAge'),
-        friendCount: document.getElementById('friendCount'),
         friendsList: document.getElementById('friendsList'),
         listSummary: document.getElementById('listSummary'),
         profileSection: document.getElementById('profileSection'),
@@ -316,7 +311,6 @@
         els.profileLinks.innerHTML = '';
         els.vacStatus.textContent = '—';
         els.accountAge.textContent = '—';
-        els.friendCount.textContent = '—';
     }
 
     function clearFriendsSection() {
@@ -664,27 +658,9 @@
         } else {
             els.accountAge.textContent = '—';
         }
-
-        // Issue #15: Merge Friends count with ban counts
-        if (typeof friendCount === 'number') {
-            els.friendCount.innerHTML = '';
-            els.friendCount.append(`${friendCount}`)
-            if (typeof friendVacCount === 'number' && friendVacCount > 0) {
-                const vacBadge = fromTemplate('VACBadgeTemplate');
-                vacBadge.textContent = `${friendVacCount} VAC ban${friendVacCount !== 1 ? 's' : ''}`;
-                els.friendCount.appendChild(vacBadge);
-            }
-            if (typeof friendGameCount === 'number' && friendGameCount > 0) {
-                const gameBadge = fromTemplate('GameBanBadgeTemplate');
-                gameBadge.textContent = `${friendGameCount} Game Ban${friendGameCount !== 1 ? 's' : ''}`;
-                els.friendCount.appendChild(gameBadge);
-            }
-        } else {
-            els.friendCount.textContent = '—';
-        }
     }
 
-    function renderFriendsList(friends) {
+    function renderFriendsList(friends, friendVacCount, friendGameCount) {
         els.friendsList.innerHTML = '';
         const tpl = document.getElementById('friendItemTpl');
         for (let i = 0; i < friends.length; i++) {
@@ -714,7 +690,23 @@
             if (f.gameBanned) game.classList.remove('hidden');
             els.friendsList.appendChild(li);
         }
-        els.listSummary.textContent = friends.length + ' friends listed';
+        
+        // Update list summary with friend count and ban badges
+        els.listSummary.innerHTML = '';
+        const friendCountSpan = document.createElement('span');
+        friendCountSpan.textContent = `${friends.length} friends listed`;
+        els.listSummary.appendChild(friendCountSpan);
+        
+        if (typeof friendVacCount === 'number' && friendVacCount > 0) {
+            const vacBadge = fromTemplate('VACBadgeTemplate');
+            vacBadge.textContent = `${friendVacCount} VAC ban${friendVacCount !== 1 ? 's' : ''}`;
+            els.listSummary.appendChild(vacBadge);
+        }
+        if (typeof friendGameCount === 'number' && friendGameCount > 0) {
+            const gameBadge = fromTemplate('GameBanBadgeTemplate');
+            gameBadge.textContent = `${friendGameCount} Game Ban${friendGameCount !== 1 ? 's' : ''}`;
+            els.listSummary.appendChild(gameBadge);
+        }
     }
 
     async function handleCheck() {
@@ -773,7 +765,7 @@
                 renderSummary(summary);
                 hideProfileLoading();
                 setStatus('No friends found or friends list is private.');
-                renderFriendsList([]);
+                renderFriendsList([], 0, 0);
                 hideFriendsLoading();
                 els.checkBtn.disabled = false;
                 return;
@@ -866,7 +858,7 @@
             };
             renderSummary(summary);
             hideProfileLoading();
-            renderFriendsList(friends);
+            renderFriendsList(friends, friendVacCount, friendGameCount);
             hideFriendsLoading();
 
             setStatus('Done.');
