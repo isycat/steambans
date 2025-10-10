@@ -2,47 +2,61 @@
 
 Steam VAC & Friends Checker - A Spring Boot application that checks Steam accounts for VAC bans and analyzes their friends lists.
 
+## Technology Stack
+
+- **Backend**: Kotlin + Spring Boot 3.2.1
+- **Frontend**: TypeScript + React 18 + Vite
+- **Styling**: Tailwind CSS
+- **Build**: Gradle 8.5+ (manages Node.js/npm automatically)
+
 ## Features
 
-- Check Steam accounts by vanity name, profile URL, or Steam ID
+- Check Steam accounts by vanity name, profile URL, or Steam ID (multiple formats supported)
 - View VAC ban status and history
 - Analyze friends lists for VAC/game bans
-- Filter friends by ban status
+- Client-side caching with 24-hour TTL
 - Dark/light theme support
+- Hot module replacement for development
+
+## Quick Start
+
+### Development (with IntelliJ IDEA)
+
+See [INTELLIJ_SETUP.md](INTELLIJ_SETUP.md) for one-click development setup.
+
+### Development (Command Line)
+
+```bash
+# Terminal 1 - Backend
+export STEAM_API_KEY=your-api-key-here
+./gradlew bootRun
+
+# Terminal 2 - Frontend dev server  
+./gradlew frontendDev
+```
+
+Then open http://localhost:3000
+
+### Production Build
+
+```bash
+./gradlew build
+export STEAM_API_KEY=your-api-key-here
+java -jar build/libs/steambans-0.0.1-SNAPSHOT.jar
+```
+
+Then open http://localhost:8080
+
+## Documentation
+
+- **[Frontend Development Guide](FRONTEND_DEV.md)** - TypeScript/React architecture and development workflow
+- **[IntelliJ Setup Guide](INTELLIJ_SETUP.md)** - One-click compound run configuration
 
 ## Requirements
 
 - Java 17 or higher
-- Node.js and npm (for building CSS)
+- Node.js/npm managed automatically by Gradle (no manual installation needed)
 - Steam Web API Key (get one at https://steamcommunity.com/dev/apikey)
-
-## Building
-
-### Building CSS (First Time Setup)
-
-The application uses Tailwind CSS compiled locally. To build the CSS:
-
-```bash
-npm install
-npm run build:css
-```
-
-### Building the Application
-
-```bash
-./gradlew build
-```
-
-## Running Locally
-
-Set your Steam API key as an environment variable:
-
-```bash
-export STEAM_API_KEY=your-api-key-here
-./gradlew bootRun
-```
-
-Then open http://localhost:8080 in your browser.
 
 ## Running with Docker (Jib)
 
@@ -65,9 +79,13 @@ Build and push to a registry:
 
 ## Configuration
 
-The application uses the `STEAM_API_KEY` environment variable. Make sure to set it before running the application.
+The application uses the `STEAM_API_KEY` environment variable. Make sure to set it before running.
+
+**Development**: Uses `dev` profile (Vite dev server on port 3000)
+**Production**: Uses `prod` profile (serves bundled assets from port 8080)
 
 ## API Endpoints
 
 - `GET /` - Main web interface
 - `GET /steamapi/**` - Proxy endpoint for Steam API calls (automatically includes your API key)
+
