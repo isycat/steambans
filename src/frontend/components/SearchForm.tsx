@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { ProfileSummary, FriendData } from '../types/steam';
+import type { ProfileSummary, FriendData, Friend } from '../types/steam';
 import { parseSteamInput, convertToSteamId64 } from '../utils/steamParser';
 import { resolveVanityUrl, getPlayerSummary, getPlayerBans, getFriendsList, getPlayersBatch, getBansBatch } from '../utils/steamApi';
 import { getFriends as getCachedFriends, setFriend as setCachedFriend } from '../utils/cache';
@@ -40,7 +40,7 @@ function SearchForm({ onStatusChange, onProfileLoad, onFriendsLoad, onLoadingSta
       ]);
 
       onStatusChange({ message: 'Fetching friends list...', kind: 'info' });
-      let friendsList;
+      let friendsList: Friend[];
       try {
         friendsList = await getFriendsList(steamId64);
       } catch (err) {
