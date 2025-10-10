@@ -4,6 +4,7 @@ plugins {
     id("org.springframework.boot") version "3.2.1"
     id("io.spring.dependency-management") version "1.1.4"
     id("com.google.cloud.tools.jib") version "3.4.0"
+    id("com.github.node-gradle.node") version "7.0.2"
     kotlin("jvm") version "2.0.0"
     kotlin("plugin.spring") version "2.0.0"
 }
@@ -37,6 +38,42 @@ tasks.withType<KotlinCompile> {
 
 tasks.withType<Test> {
     useJUnitPlatform()
+}
+
+// Node/Frontend configuration
+node {
+    version.set("20.11.0")
+    npmVersion.set("10.2.4")
+    download.set(true)
+    nodeProjectDir.set(file("${project.projectDir}"))
+}
+
+// Frontend build tasks
+val npmInstall by tasks.existing(com.github.gradle.node.npm.task.NpmTask::class)
+
+val frontendBuild by tasks.registering(com.github.gradle.node.npm.task.NpmTask::class) {
+    dependsOn(npmInstall)
+    args.set(listOf("run", "build"))
+    inputs.dir("src/frontend")
+    inputs.file("package.json")
+    inputs.file("package-lock.json")
+    outputs.dir("src/main/resources/static/dist")
+}
+
+val frontendDev by tasks.registering(com.github.gradle.node.npm.task.NpmTask::class) {
+    dependsOn(npmInstall)
+    args.set(listOf("run", "dev"))
+}
+
+// Ensure frontend is built before processing resources
+tasks.processResources {
+    dependsOn(frontendBuild)
+}
+
+// Clean frontend build artifacts
+tasks.clean {
+    delete("src/main/resources/static/dist")
+    delete("node_modules")
 }
 
 jib {
