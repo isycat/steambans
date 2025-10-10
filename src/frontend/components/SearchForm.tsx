@@ -1,0 +1,154 @@
+import { useState } from 'react';
+import type { ProfileSummary, FriendData } from '../types/steam';
+import { parseSteamInput, convertToSteamId64 } from '../utils/steamParser';
+import { resolveVanityUrl, getPlayerSummary, getPlayerBans, getFriendsList, getPlayersBatch, getBansBatch } from '../utils/steamApi';
+import { getFriends as getCachedFriends, setFriend as setCachedFriend } from '../utils/cache';
+
+interface SearchFormProps {
+  onStatusChange: (status: { message: string; kind: 'info' | 'warn' | 'error' }) => void;
+  onProfileLoad: (summary: ProfileSummary) => void;
+  onFriendsLoad: (friends: FriendData[]) => void;
+  onLoadingStart: () => void;
+}
+
+function SearchForm({ onStatusChange, onProfileLoad, onFriendsLoad, onLoadingStart }: SearchFormProps) {
+  const [input, setInput] = useState('');
+  const [isChecking, setIsChecking] = useState(false);
+
+  const handleCheck = async () => {
+    if (isChecking) return;
+
+    try {
+      setIsChecking(true);
+      onLoadingStart();
+      onStatusChange({ message: 'Parsing input...', kind: 'info' });
+
+      const parsed = parseSteamInput(input);
+      let steamId64: string;
+
+      if (parsed.type === 'vanity') {
+        onStatusChange({ message: 'Resolving vanity name...', kind: 'info' });
+        steamId64 = await resolveVanityUrl(parsed.value);
+      } else {
+        steamId64 = convertToSteamId64(parsed);
+      }
+
+      onStatusChange({ message: 'Fetching profile...', kind: 'info' });
+      const [player, bans] = await Promise.all([
+        getPlayerSummary(steamId64),
+        getPlayerBans(steamId64),
+      ]);
+
+      onStatusChange({ message: 'Fetching friends list...', kind: 'info' });
+      let friendsList;
+      try {
+        friendsList = await getFriendsList(steamId64);
+      } catch (err) {
+        onStatusChange({ message: (err as Error).message, kind: 'warn' });
+        friendsList = [];
+      }
+
+      const summary: ProfileSummary = {
+        id64: steamId64,
+        persona: player.personaname,
+        profileUrl: player.profileurl,
+        vacBanned: bans.VACBanned,
+        vacBans: bans.NumberOfVACBans,
+        gameBans: bans.NumberOfGameBans,
+        timeCreated: player.timecreated,
+        friendCount: friendsList.length,
+        friendVacCount: 0,
+        friendGameCount: 0,
+      };
+
+      onProfileLoad(summary);
+
+      if (friendsList.length > 0) {
+        onStatusChange({ message: `Loading ${friendsList.length} friends...`, kind: 'info' });
+        
+        const friendIds = friendsList.map((f) => f.steamid);
+        const { cached, missing } = getCachedFriends(friendIds);
+
+        const friendsData: FriendData[] = Object.values(cached);
+
+        if (missing.length > 0) {
+          onStatusChange({ message: `Fetching ${missing.length} friend details...`, kind: 'info' });
+          
+          const [players, bansList] = await Promise.all([
+            getPlayersBatch(missing),
+            getBansBatch(missing),
+          ]);
+
+          const playerMap = new Map(players.map((p) => [p.steamid, p]));
+          const bansMap = new Map(bansList.map((b) => [b.SteamId, b]));
+
+          for (const id of missing) {
+            const player = playerMap.get(id);
+            const bans = bansMap.get(id);
+            if (player && bans) {
+              const friendData: FriendData = { player, bans };
+              friendsData.push(friendData);
+              setCachedFriend(id, friendData);
+            }
+          }
+        }
+
+        const vacCount = friendsData.filter((f) => f.bans.VACBanned).length;
+        const gameCount = friendsData.filter((f) => f.bans.NumberOfGameBans > 0).length;
+
+        summary.friendVacCount = vacCount;
+        summary.friendGameCount = gameCount;
+        onProfileLoad(summary);
+        onFriendsLoad(friendsData);
+
+        onStatusChange({ 
+          message: `Loaded ${friendsData.length} friends (${vacCount} VAC, ${gameCount} Game Bans)`, 
+          kind: 'info' 
+        });
+      } else {
+        onFriendsLoad([]);
+        onStatusChange({ message: 'Profile loaded successfully', kind: 'info' });
+      }
+    } catch (err) {
+      onStatusChange({ message: (err as Error).message, kind: 'error' });
+    } finally {
+      setIsChecking(false);
+    }
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter') {
+      handleCheck();
+    }
+  };
+
+  return (
+    <section className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm ring-1 ring-slate-200 dark:ring-slate-700 p-4 sm:p-6 space-y-4">
+      <div>
+        <label className="block">
+          <span className="text-sm font-medium mb-1 block">Steam Profile (name, URL, or ID)</span>
+          <div className="flex gap-2">
+            <input
+              id="profileInput"
+              type="text"
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={handleKeyDown}
+              placeholder="e.g. gabelogannewell, https://steamcommunity.com/id/yourname, 76561198000000000, [U:1:123456], STEAM_1:1:123456"
+              className="flex-1 px-3 h-10 rounded-xl border text-slate-900 placeholder-slate-500 bg-white border-slate-300 focus:border-slate-400 focus:ring focus:ring-slate-200/60 dark:border-slate-600 dark:text-slate-100 dark:placeholder-slate-400 dark:bg-slate-900 dark:focus:border-slate-500 dark:focus:ring-slate-700/60"
+            />
+            <button
+              onClick={handleCheck}
+              disabled={isChecking}
+              className="h-10 px-5 text-sm font-medium text-gray-900 focus:outline-none bg-white rounded-lg border border-gray-200 hover:bg-gray-100 hover:text-blue-700 focus:z-10 focus:ring-4 focus:ring-gray-100 dark:focus:ring-gray-700 dark:bg-gray-800 dark:text-gray-400 dark:border-gray-600 dark:hover:text-white dark:hover:bg-gray-700 disabled:opacity-50"
+            >
+              {isChecking ? 'Checking...' : 'Check'}
+            </button>
+          </div>
+        </label>
+      </div>
+    </section>
+  );
+}
+
+export default SearchForm;
