@@ -92,31 +92,22 @@ function ProfileSection({ summary, isLoading }: ProfileSectionProps) {
     }
     
     const badges = [];
-    if (summary.vacBanned) {
-      let banText = '';
-      if (summary.vacBans > 0) {
-        banText = ` (${summary.vacBans} prev`;
-        if (summary.daysSinceLastBan > 0) {
-          banText += `, ${summary.daysSinceLastBan} days ago`;
-        }
-        banText += ')';
-      }
-      
-      badges.push(
-        <span key="vac" className="inline-flex items-center gap-1">
-          <span className="badge bg-rose-100 text-rose-700 ring-1 ring-rose-200">
-            VAC Ban{summary.vacBans > 1 ? 's' : ''}
-          </span>
-          {banText && <span className="text-sm">{banText}</span>}
-        </span>
-      );
-    }
     if (summary.gameBans > 0) {
       badges.push(
         <span key="game" className="badge bg-amber-100 text-amber-700 ring-1 ring-amber-200">
           {summary.gameBans > 1 ? `${summary.gameBans} Game Bans` : 'Game Ban'}
         </span>
       );
+    }
+    if (summary.vacBanned) {
+      let banText =
+          summary.vacBans <= 0 ? '' : `(${summary.daysSinceLastBan} days ago, ${summary.vacBans} total)`;
+      badges.push(
+          <span key="vac" className="badge bg-rose-100 text-rose-700 ring-1 ring-rose-200">
+            VAC Ban{summary.vacBans > 1 ? 's' : ''}
+          </span>
+      );
+      badges.push(<span className="text-sm text-rose-700">{banText}</span>);
     }
     return <div className="flex gap-1 flex-wrap">{badges}</div>;
   };
