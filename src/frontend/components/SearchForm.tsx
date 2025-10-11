@@ -77,6 +77,7 @@ function SearchForm({ status, onStatusChange, onProfileLoad, onFriendsLoad, onLo
         profileUrl: player.profileurl,
         vacBanned: bans.VACBanned,
         vacBans: bans.NumberOfVACBans,
+        daysSinceLastBan: bans.DaysSinceLastBan,
         gameBans: bans.NumberOfGameBans,
         timeCreated: player.timecreated,
         friendCount: friendsList.length,
