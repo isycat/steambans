@@ -3,7 +3,7 @@ function Header() {
         <header className="mb-6">
             <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
                 <a href="/" className="hover:underline">
-                    Steam VAC & Friends Checker X
+                    Steam VAC & Friends Checker
                 </a>
             </h1>
             <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">

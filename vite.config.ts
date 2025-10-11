@@ -6,9 +6,9 @@ import { resolve } from 'path';
 export default defineConfig({
   plugins: [react()],
   root: 'src/frontend',
-  publicDir: resolve(__dirname, 'src/main/resources/static'),
+  publicDir: resolve(__dirname, 'src/main/resources/static-content'),
   build: {
-    outDir: resolve(__dirname, 'src/main/resources/static/dist'),
+    outDir: resolve(__dirname, 'src/main/resources/static'),
     emptyOutDir: true,
     sourcemap: true,
     rollupOptions: {

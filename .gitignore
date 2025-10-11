@@ -24,4 +24,4 @@ bin/
 # Node.js
 node_modules/
 package-lock.json
-src/main/resources/static/dist/
+src/main/resources/static/

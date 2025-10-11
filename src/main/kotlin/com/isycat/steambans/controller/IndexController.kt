@@ -14,7 +14,7 @@ class IndexController {
         // Allow caching but require revalidation with server using ETags/Last-Modified
         // This enables efficient caching while ensuring cache is invalidated on changes
         response.setHeader("Cache-Control", "max-age=0, must-revalidate")
-        return "forward:/dist/index.html"
+        return "forward:/index.html"
     }
 }
 
