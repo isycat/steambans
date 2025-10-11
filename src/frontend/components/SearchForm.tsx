@@ -125,12 +125,12 @@ function SearchForm({ status, onStatusChange, onProfileLoad, onFriendsLoad, onLo
         onFriendsLoad(friendsData);
 
         onStatusChange({ 
-          message: `Loaded ${friendsData.length} friends (${vacCount} VAC, ${gameCount} Game Bans)`, 
+          message: 'Done.', 
           kind: 'info' 
         });
       } else {
         onFriendsLoad([]);
-        onStatusChange({ message: 'Profile loaded successfully', kind: 'info' });
+        onStatusChange({ message: 'Done.', kind: 'info' });
       }
     } catch (err) {
       onStatusChange({ message: (err as Error).message, kind: 'error' });
