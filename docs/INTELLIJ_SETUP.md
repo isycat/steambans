@@ -53,7 +53,7 @@
 - **Backend Changes**: Require restart (use Spring Boot DevTools for faster reloads)
 
 ### Production Mode
-- Frontend is built and bundled into `src/main/resources/static/dist/`
+- Frontend is built and bundled into `src/main/resources/static/`
 - Spring Boot serves everything on port 8080
 - Single JAR deployment
 

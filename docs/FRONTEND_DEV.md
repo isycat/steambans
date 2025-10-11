@@ -60,7 +60,7 @@ Then open `http://localhost:3000` in your browser.
   - Hot module replacement (HMR) for instant updates
 
 - **Production**: 
-  - Frontend is built and bundled into `src/main/resources/static/dist/`
+  - Frontend is built and bundled into `src/main/resources/static/`
   - Spring Boot serves the static files
   - Single port (8080) for both frontend and backend
 
@@ -102,8 +102,8 @@ src/
 ├── main/
 │   ├── kotlin/              # Backend code
 │   └── resources/
-│       ├── static/          # Static assets (favicons, etc.)
-│       │   └── dist/        # Built frontend (gitignored)
+│       ├── static-content/          # static-content assets (favicons, etc.)
+│       ├── static/          # static assets (favicons, etc.)
 │       └── application.properties
 ```
 

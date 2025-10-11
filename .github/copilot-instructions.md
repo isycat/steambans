@@ -26,8 +26,8 @@ src/
 │   │       ├── IndexController.kt - Handles SPA routing
 │   │       └── SteamApiProxyController.kt - Proxies Steam API requests
 │   └── resources/
-│       ├── static/
-│       │   └── index.html - Single-page application UI
+│       ├── static-content/
+│       │   └── favicon etc.
 │       └── application.properties - Spring configuration
 └── test/
     └── kotlin/com/isycat/steambans/
@@ -127,7 +127,7 @@ export STEAM_API_KEY=your-api-key-here
 3. Update documentation if the change affects developers
 
 ### Modifying the UI
-- Edit `src/main/resources/static/index.html`
+- Edit `src/frontend/index.html`
 - The application uses Tailwind CSS via CDN
 - Follow existing dark mode class patterns (`dark:bg-slate-900`, etc.)
 

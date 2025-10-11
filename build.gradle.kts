@@ -58,7 +58,7 @@ val frontendBuild by tasks.registering(com.github.gradle.node.npm.task.NpmTask::
     inputs.dir("src/frontend")
     inputs.file("package.json")
     inputs.file("package-lock.json")
-    outputs.dir("src/main/resources/static/dist")
+    outputs.dir("src/main/resources/static")
 }
 
 val frontendDev by tasks.registering {
@@ -317,7 +317,7 @@ tasks.processResources {
 
 // Clean frontend build artifacts
 tasks.clean {
-    delete("src/main/resources/static/dist")
+    delete("src/main/resources/static")
     delete("node_modules")
 }
 

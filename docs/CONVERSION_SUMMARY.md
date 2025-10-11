@@ -49,7 +49,7 @@
 ./gradlew build
 # Creates:
 # - build/libs/steambans-0.0.1-SNAPSHOT.jar (24MB)
-# - Bundled frontend in src/main/resources/static/dist/ (636KB)
+# - Bundled frontend in src/main/resources/static/ (636KB)
 ```
 
 Run with:
@@ -66,7 +66,7 @@ java -jar build/libs/steambans-0.0.1-SNAPSHOT.jar
    - Coordinates loading states
    - Applies theme to document
 
-2. **Header.tsx** - Static page header
+2. **Header.tsx** - static page header
    - Title and description
    - Links to home
 
@@ -151,7 +151,7 @@ Total TypeScript: ~14 files, ~2,800 lines
 
 ### Built Assets
 ```
-dist/
+static/
 ├── index.html: 1.3 KB
 ├── assets/
 │   ├── main.css: 15.6 KB (3.6 KB gzipped)
@@ -175,10 +175,10 @@ Total: 636 KB (uncompressed)
 ### New Files
 1. **WebResourceConfig.kt** - Separate dev/prod resource handling
    - Dev: Vite handles frontend
-   - Prod: Spring Boot serves from dist/
+   - Prod: Spring Boot serves from static/
 
 ### Modified Files
-1. **IndexController.kt** - Updated to serve from /dist/ in prod mode
+1. **IndexController.kt** - Updated to serve from /static/ in prod mode
 2. **build.gradle.kts** - Added Node Gradle plugin and tasks
 3. **SteambansApplicationTests.kt** - Updated for React app structure
 
