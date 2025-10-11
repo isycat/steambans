@@ -35,6 +35,7 @@ export interface ProfileSummary {
   profileUrl: string;
   vacBanned: boolean;
   vacBans: number;
+  daysSinceLastBan: number;
   gameBans: number;
   timeCreated?: number;
   friendCount: number;
