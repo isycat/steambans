@@ -86,6 +86,22 @@
 2. Verify backend is running on port 8080
 3. Check proxy configuration in `vite.config.ts`
 
+### Ghost Processes After Stopping
+The Gradle tasks have been configured to properly clean up all child processes when stopped. If you still encounter ghost processes (node, vite, esbuild, or java processes left running):
+
+1. **Stop all tasks** from IntelliJ's Run tool window
+2. **Manually kill processes** if needed:
+   - On Windows: `taskkill /F /IM node.exe` and `taskkill /F /IM java.exe`
+   - On Unix: `pkill -f "vite"` and `pkill -f "bootRun"`
+3. **Check for port conflicts** before starting again:
+   - Port 8080 (backend): `netstat -ano | findstr :8080` (Windows) or `lsof -i :8080` (Unix)
+   - Port 3000 (frontend): `netstat -ano | findstr :3000` (Windows) or `lsof -i :3000` (Unix)
+
+The task implementations now include:
+- Shutdown hooks that kill entire process trees
+- Interrupt handling for proper cleanup when stopped from IntelliJ
+- Platform-specific process cleanup (taskkill on Windows, kill on Unix)
+
 ## File Watching
 
 IntelliJ automatically watches files. If you experience issues:

@@ -55,25 +55,13 @@ function ProfileSection({ summary, isLoading }: ProfileSectionProps) {
 
     const text = generateTextSummary(summary);
     try {
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        await navigator.clipboard.writeText(text);
-        alert('Summary copied to clipboard!');
-      } else {
-        // Fallback for older browsers
-        const textarea = document.createElement('textarea');
-        textarea.value = text;
-        textarea.style.position = 'fixed';
-        textarea.style.left = '-999999px';
-        document.body.appendChild(textarea);
-        textarea.select();
-        const successful = document.execCommand('copy');
-        document.body.removeChild(textarea);
-        if (successful) {
-          alert('Summary copied to clipboard!');
-        }
-      }
+      // Use modern Clipboard API
+      // Note: This requires a secure context (HTTPS or localhost)
+      await navigator.clipboard.writeText(text);
+      alert('Summary copied to clipboard!');
     } catch (err) {
       console.error('Failed to copy:', err);
+      alert('Failed to copy to clipboard. Make sure you are using HTTPS or localhost.');
     }
   };
 

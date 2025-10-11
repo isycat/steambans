@@ -49,6 +49,8 @@ Run both servers in separate terminals:
 
 Then open `http://localhost:3000` in your browser.
 
+**Note:** The tasks have been enhanced with proper process cleanup to prevent ghost processes when stopped from IntelliJ. See the [IntelliJ Setup Guide](INTELLIJ_SETUP.md) for troubleshooting if you encounter leftover processes.
+
 ### How It Works
 
 - **Development**: 
