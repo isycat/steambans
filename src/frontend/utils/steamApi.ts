@@ -19,49 +19,101 @@ interface FriendsResponse {
 }
 
 export async function resolveVanityUrl(vanityName: string): Promise<string> {
-    const res = await fetch(`${API_BASE}/ISteamUser/ResolveVanityURL/v0001/?vanityurl=${encodeURIComponent(vanityName)}`);
-    if (!res.ok) throw new Error(`Failed to resolve vanity name: ${res.statusText}`);
+    try {
+        const res = await fetch(`${API_BASE}/ISteamUser/ResolveVanityURL/v0001/?vanityurl=${encodeURIComponent(vanityName)}`);
+        
+        // Check for backend connectivity issues
+        if (!res.ok && (res.status === 502 || res.status === 503 || res.status === 504)) {
+            throw new Error('Unable to connect to backend server. The server may be down or unavailable.');
+        }
+        
+        if (!res.ok) throw new Error(`Failed to resolve vanity name: ${res.statusText}`);
 
-    const data = await res.json();
-    if (data.response?.success !== 1) {
-        throw new Error('Vanity name not found');
+        const data = await res.json();
+        if (data.response?.success !== 1) {
+            throw new Error('Vanity name not found');
+        }
+        return data.response.steamid;
+    } catch (err) {
+        if (err instanceof TypeError && err.message.includes('fetch')) {
+            throw new Error('Unable to connect to backend server. Please check if the server is running.');
+        }
+        throw err;
     }
-    return data.response.steamid;
 }
 
 export async function getPlayerSummary(steamId64: string): Promise<SteamPlayer> {
-    const res = await fetch(`${API_BASE}/ISteamUser/GetPlayerSummaries/v0002/?steamids=${steamId64}`);
-    if (!res.ok) throw new Error(`Failed to fetch player summary: ${res.statusText}`);
+    try {
+        const res = await fetch(`${API_BASE}/ISteamUser/GetPlayerSummaries/v0002/?steamids=${steamId64}`);
+        
+        // Check for backend connectivity issues
+        if (!res.ok && (res.status === 502 || res.status === 503 || res.status === 504)) {
+            throw new Error('Unable to connect to backend server. The server may be down or unavailable.');
+        }
+        
+        if (!res.ok) throw new Error(`Failed to fetch player summary: ${res.statusText}`);
 
-    const data: PlayerResponse = await res.json();
-    if (!data.response?.players?.length) {
-        throw new Error('Player not found');
+        const data: PlayerResponse = await res.json();
+        if (!data.response?.players?.length) {
+            throw new Error('Player not found');
+        }
+        return data.response.players[0];
+    } catch (err) {
+        if (err instanceof TypeError && err.message.includes('fetch')) {
+            throw new Error('Unable to connect to backend server. Please check if the server is running.');
+        }
+        throw err;
     }
-    return data.response.players[0];
 }
 
 export async function getPlayerBans(steamId64: string): Promise<BanInfo> {
-    const res = await fetch(`${API_BASE}/ISteamUser/GetPlayerBans/v1/?steamids=${steamId64}`);
-    if (!res.ok) throw new Error(`Failed to fetch player bans: ${res.statusText}`);
+    try {
+        const res = await fetch(`${API_BASE}/ISteamUser/GetPlayerBans/v1/?steamids=${steamId64}`);
+        
+        // Check for backend connectivity issues
+        if (!res.ok && (res.status === 502 || res.status === 503 || res.status === 504)) {
+            throw new Error('Unable to connect to backend server. The server may be down or unavailable.');
+        }
+        
+        if (!res.ok) throw new Error(`Failed to fetch player bans: ${res.statusText}`);
 
-    const data: BansResponse = await res.json();
-    if (!data.players?.length) {
-        throw new Error('Ban info not found');
+        const data: BansResponse = await res.json();
+        if (!data.players?.length) {
+            throw new Error('Ban info not found');
+        }
+        return data.players[0];
+    } catch (err) {
+        if (err instanceof TypeError && err.message.includes('fetch')) {
+            throw new Error('Unable to connect to backend server. Please check if the server is running.');
+        }
+        throw err;
     }
-    return data.players[0];
 }
 
 export async function getFriendsList(steamId64: string): Promise<Friend[]> {
-    const res = await fetch(`${API_BASE}/ISteamUser/GetFriendList/v0001/?steamid=${steamId64}&relationship=friend`);
-    if (!res.ok) {
-        if (res.status === 401) {
-            throw new Error('Friends list is private');
+    try {
+        const res = await fetch(`${API_BASE}/ISteamUser/GetFriendList/v0001/?steamid=${steamId64}&relationship=friend`);
+        
+        // Check for backend connectivity issues
+        if (!res.ok && (res.status === 502 || res.status === 503 || res.status === 504)) {
+            throw new Error('Unable to connect to backend server. The server may be down or unavailable.');
         }
-        throw new Error(`Failed to fetch friends list: ${res.statusText}`);
-    }
+        
+        if (!res.ok) {
+            if (res.status === 401) {
+                throw new Error('Friends list is private');
+            }
+            throw new Error(`Failed to fetch friends list: ${res.statusText}`);
+        }
 
-    const data: FriendsResponse = await res.json();
-    return data.friendslist?.friends || [];
+        const data: FriendsResponse = await res.json();
+        return data.friendslist?.friends || [];
+    } catch (err) {
+        if (err instanceof TypeError && err.message.includes('fetch')) {
+            throw new Error('Unable to connect to backend server. Please check if the server is running.');
+        }
+        throw err;
+    }
 }
 
 export async function getPlayersBatch(steamIds: string[]): Promise<SteamPlayer[]> {
@@ -72,17 +124,24 @@ export async function getPlayersBatch(steamIds: string[]): Promise<SteamPlayer[]
         chunks.push(steamIds.slice(i, i + 100));
     }
 
-    const results = await Promise.all(
-        chunks.map(async (chunk) => {
-            const ids = chunk.join(',');
-            const res = await fetch(`${API_BASE}/ISteamUser/GetPlayerSummaries/v0002/?steamids=${ids}`);
-            if (!res.ok) return [];
-            const data: PlayerResponse = await res.json();
-            return data.response?.players || [];
-        })
-    );
+    try {
+        const results = await Promise.all(
+            chunks.map(async (chunk) => {
+                const ids = chunk.join(',');
+                const res = await fetch(`${API_BASE}/ISteamUser/GetPlayerSummaries/v0002/?steamids=${ids}`);
+                if (!res.ok) return [];
+                const data: PlayerResponse = await res.json();
+                return data.response?.players || [];
+            })
+        );
 
-    return results.flat();
+        return results.flat();
+    } catch (err) {
+        if (err instanceof TypeError && err.message.includes('fetch')) {
+            throw new Error('Unable to connect to backend server. Please check if the server is running.');
+        }
+        throw err;
+    }
 }
 
 export async function getBansBatch(steamIds: string[]): Promise<BanInfo[]> {
@@ -93,15 +152,22 @@ export async function getBansBatch(steamIds: string[]): Promise<BanInfo[]> {
         chunks.push(steamIds.slice(i, i + 100));
     }
 
-    const results = await Promise.all(
-        chunks.map(async (chunk) => {
-            const ids = chunk.join(',');
-            const res = await fetch(`${API_BASE}/ISteamUser/GetPlayerBans/v1/?steamids=${ids}`);
-            if (!res.ok) return [];
-            const data: BansResponse = await res.json();
-            return data.players || [];
-        })
-    );
+    try {
+        const results = await Promise.all(
+            chunks.map(async (chunk) => {
+                const ids = chunk.join(',');
+                const res = await fetch(`${API_BASE}/ISteamUser/GetPlayerBans/v1/?steamids=${ids}`);
+                if (!res.ok) return [];
+                const data: BansResponse = await res.json();
+                return data.players || [];
+            })
+        );
 
-    return results.flat();
+        return results.flat();
+    } catch (err) {
+        if (err instanceof TypeError && err.message.includes('fetch')) {
+            throw new Error('Unable to connect to backend server. Please check if the server is running.');
+        }
+        throw err;
+    }
 }
