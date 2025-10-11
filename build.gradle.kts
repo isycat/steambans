@@ -65,6 +65,23 @@ val frontendDev by tasks.registering(com.github.gradle.node.npm.task.NpmTask::cl
     args.set(listOf("run", "dev"))
 }
 
+// Combined dev task that runs both backend and frontend
+tasks.register("dev") {
+    group = "application"
+    description = "Runs both backend and frontend development servers"
+    
+    doFirst {
+        println("Starting development servers...")
+        println("Backend will run on: http://localhost:8080")
+        println("Frontend will run on: http://localhost:3000")
+        println("")
+        println("Note: This task starts the backend. You need to run './gradlew frontendDev' in a separate terminal")
+        println("Or use IntelliJ IDEA compound run configuration for true one-click experience.")
+    }
+    
+    finalizedBy("bootRun")
+}
+
 // Ensure frontend is built before processing resources
 tasks.processResources {
     dependsOn(frontendBuild)

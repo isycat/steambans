@@ -5,13 +5,14 @@ import { resolveVanityUrl, getPlayerSummary, getPlayerBans, getFriendsList, getP
 import { getFriends as getCachedFriends, setFriend as setCachedFriend } from '../utils/cache';
 
 interface SearchFormProps {
+  status: { message: string; kind: 'info' | 'warn' | 'error' };
   onStatusChange: (status: { message: string; kind: 'info' | 'warn' | 'error' }) => void;
   onProfileLoad: (summary: ProfileSummary) => void;
   onFriendsLoad: (friends: FriendData[]) => void;
   onLoadingStart: () => void;
 }
 
-function SearchForm({ onStatusChange, onProfileLoad, onFriendsLoad, onLoadingStart }: SearchFormProps) {
+function SearchForm({ status, onStatusChange, onProfileLoad, onFriendsLoad, onLoadingStart }: SearchFormProps) {
   const [input, setInput] = useState('');
   const [isChecking, setIsChecking] = useState(false);
 
@@ -146,6 +147,12 @@ function SearchForm({ onStatusChange, onProfileLoad, onFriendsLoad, onLoadingSta
             </button>
           </div>
         </label>
+      </div>
+
+      <div className="text-sm text-slate-700 dark:text-slate-300">
+        <span className={status.kind === 'error' ? 'text-rose-700 dark:text-rose-400' : status.kind === 'warn' ? 'text-amber-700 dark:text-amber-400' : ''}>
+          {status.message}
+        </span>
       </div>
     </section>
   );
