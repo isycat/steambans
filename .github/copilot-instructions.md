@@ -11,7 +11,7 @@ This is a Spring Boot application built with Kotlin that checks Steam accounts f
 - **Build Tool**: Gradle 8.5+ with Kotlin DSL
 - **Java Version**: 17
 - **Container**: Jib for Docker image builds
-- **Frontend**: Vanilla JavaScript with Tailwind CSS (served as static content)
+- **Frontend**: TypeScript with React, Tailwind CSS
 
 ## Project Structure
 
@@ -55,11 +55,12 @@ src/
 
 ### Code Style
 
-- Use 4 spaces for indentation (Kotlin standard)
+- Use 4 spaces for indentation wherever possible. Never 2, never tabs.
 - Keep lines under 120 characters where reasonable
 - Add meaningful comments for complex logic, but prefer self-documenting code
 - Use Kotlin documentation comments (KDoc) for public APIs
 - We like trailing commas in kotlin and js
+- We don't indent empty lines
 
 ## Building and Testing
 
