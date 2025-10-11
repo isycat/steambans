@@ -82,8 +82,8 @@ val frontendDev by tasks.registering {
         // Get process PID for tree cleanup
         val pid = process.pid()
         
-        // Add shutdown hook to clean up the entire process tree
-        val shutdownHook = Thread {
+        // Function to kill process tree
+        fun killProcessTree() {
             println("Stopping Vite dev server and all child processes...")
             try {
                 // Kill the entire process tree
@@ -93,6 +93,7 @@ val frontendDev by tasks.registering {
                         .waitFor(3, TimeUnit.SECONDS)
                 } else {
                     // On Unix, kill process group
+                    // Try graceful shutdown first
                     Runtime.getRuntime().exec(arrayOf("kill", "-TERM", "-$pid"))
                         .waitFor(1, TimeUnit.SECONDS)
                     // Force kill if still running
@@ -115,9 +116,12 @@ val frontendDev by tasks.registering {
                 }
             }
         }
+        
+        // Add shutdown hook to clean up the entire process tree
+        val shutdownHook = Thread { killProcessTree() }
         Runtime.getRuntime().addShutdownHook(shutdownHook)
         
-        // Stream output
+        // Stream output and check for interruption
         val reader = Thread {
             try {
                 process.inputStream.bufferedReader().forEachLine { line ->
@@ -129,18 +133,36 @@ val frontendDev by tasks.registering {
         }
         reader.start()
         
-        // Wait for process
-        val exitCode = process.waitFor()
-        
-        // Remove shutdown hook since process already terminated
         try {
-            Runtime.getRuntime().removeShutdownHook(shutdownHook)
-        } catch (e: IllegalStateException) {
-            // Already shutting down, ignore
-        }
-        
-        if (exitCode != 0 && exitCode != 130) { // 130 = SIGINT (Ctrl+C)
-            throw GradleException("Vite dev server failed with exit code $exitCode")
+            // Wait for process, checking for interruption periodically
+            while (process.isAlive) {
+                if (Thread.currentThread().isInterrupted) {
+                    println("Task interrupted, stopping Vite...")
+                    killProcessTree()
+                    break
+                }
+                Thread.sleep(500)
+            }
+            
+            // If process terminated normally, get exit code
+            if (!Thread.currentThread().isInterrupted) {
+                val exitCode = process.waitFor()
+                
+                // Remove shutdown hook since process already terminated
+                try {
+                    Runtime.getRuntime().removeShutdownHook(shutdownHook)
+                } catch (e: IllegalStateException) {
+                    // Already shutting down, ignore
+                }
+                
+                if (exitCode != 0 && exitCode != 130) { // 130 = SIGINT (Ctrl+C)
+                    throw GradleException("Vite dev server failed with exit code $exitCode")
+                }
+            }
+        } catch (e: InterruptedException) {
+            println("Task interrupted, stopping Vite...")
+            killProcessTree()
+            Thread.currentThread().interrupt() // Restore interrupt status
         }
     }
 }
@@ -181,8 +203,8 @@ tasks.register("dev") {
             frontendProcess to frontendProcess.pid()
         )
         
-        // Add shutdown hooks to forcibly stop all processes and their children
-        Runtime.getRuntime().addShutdownHook(Thread {
+        // Function to kill all process trees
+        fun killAllProcesses() {
             println("Shutting down development servers...")
             processes.forEach { (process, pid) ->
                 try {
@@ -209,7 +231,11 @@ tasks.register("dev") {
                     println("Error stopping process: ${e.message}")
                 }
             }
-        })
+        }
+        
+        // Add shutdown hook to forcibly stop all processes and their children
+        val shutdownHook = Thread { killAllProcesses() }
+        Runtime.getRuntime().addShutdownHook(shutdownHook)
         
         // Read output from both processes and prefix
         val backendReader = Thread {
@@ -235,12 +261,37 @@ tasks.register("dev") {
         backendReader.start()
         frontendReader.start()
         
-        // Wait for both processes
-        val backendExit = backendProcess.waitFor()
-        val frontendExit = frontendProcess.waitFor()
-        
-        if (backendExit != 0 || frontendExit != 0) {
-            throw GradleException("One or more dev servers failed")
+        try {
+            // Wait for both processes, checking for interruption periodically
+            while (backendProcess.isAlive || frontendProcess.isAlive) {
+                if (Thread.currentThread().isInterrupted) {
+                    println("Task interrupted, stopping servers...")
+                    killAllProcesses()
+                    break
+                }
+                Thread.sleep(500)
+            }
+            
+            // If processes terminated normally, check exit codes
+            if (!Thread.currentThread().isInterrupted) {
+                val backendExit = backendProcess.waitFor()
+                val frontendExit = frontendProcess.waitFor()
+                
+                // Remove shutdown hook since processes already terminated
+                try {
+                    Runtime.getRuntime().removeShutdownHook(shutdownHook)
+                } catch (e: IllegalStateException) {
+                    // Already shutting down, ignore
+                }
+                
+                if (backendExit != 0 || frontendExit != 0) {
+                    throw GradleException("One or more dev servers failed")
+                }
+            }
+        } catch (e: InterruptedException) {
+            println("Task interrupted, stopping servers...")
+            killAllProcesses()
+            Thread.currentThread().interrupt() // Restore interrupt status
         }
     }
 }
