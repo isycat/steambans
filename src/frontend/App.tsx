@@ -26,6 +26,21 @@ function App() {
     }
   }, [theme]);
 
+  const handleProfileLoadWithUrl = (summary: ProfileSummary) => {
+    setProfileSummary(summary);
+    setIsLoadingProfile(false);
+    
+    // Update URL with resolved Steam ID
+    try {
+      const newPath = '/' + encodeURIComponent(summary.id64);
+      if (window.location.pathname !== newPath) {
+        window.history.pushState({ steamId: summary.id64 }, '', newPath);
+      }
+    } catch (e) {
+      console.warn('Could not update URL:', e);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-slate-50 text-slate-800 dark:bg-slate-900 dark:text-slate-100">
       <div className="max-w-4xl mx-auto p-4 sm:p-6">
@@ -34,10 +49,7 @@ function App() {
         <SearchForm
           status={status}
           onStatusChange={setStatus}
-          onProfileLoad={(summary) => {
-            setProfileSummary(summary);
-            setIsLoadingProfile(false);
-          }}
+          onProfileLoad={handleProfileLoadWithUrl}
           onFriendsLoad={(friendsData) => {
             setFriends(friendsData);
             setIsLoadingFriends(false);

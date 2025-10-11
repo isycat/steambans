@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import type { ProfileSummary, FriendData, Friend } from '../types/steam';
 import { parseSteamInput, convertToSteamId64 } from '../utils/steamParser';
 import { resolveVanityUrl, getPlayerSummary, getPlayerBans, getFriendsList, getPlayersBatch, getBansBatch } from '../utils/steamApi';
@@ -15,16 +15,38 @@ interface SearchFormProps {
 function SearchForm({ status, onStatusChange, onProfileLoad, onFriendsLoad, onLoadingStart }: SearchFormProps) {
   const [input, setInput] = useState('');
   const [isChecking, setIsChecking] = useState(false);
+  const hasAutoChecked = useRef(false);
 
-  const handleCheck = async () => {
-    if (isChecking) return;
+  useEffect(() => {
+    // Handle deep-linking on initial load
+    if (!hasAutoChecked.current) {
+      const path = window.location.pathname;
+      const match = path.match(/^\/([^\/]+)$/);
+      if (match && match[1]) {
+        const steamId = match[1];
+        // Only auto-fill and check if it looks like a valid Steam identifier
+        if (steamId && steamId !== '' && steamId !== 'index.html') {
+          setInput(steamId);
+          hasAutoChecked.current = true;
+          // Trigger check after a short delay to ensure state is set
+          setTimeout(() => {
+            doCheck(steamId);
+          }, 100);
+        }
+      }
+    }
+  }, []);
+
+  const doCheck = async (inputValue?: string) => {
+    const valueToCheck = inputValue || input;
+    if (isChecking || !valueToCheck.trim()) return;
 
     try {
       setIsChecking(true);
       onLoadingStart();
       onStatusChange({ message: 'Parsing input...', kind: 'info' });
 
-      const parsed = parseSteamInput(input);
+      const parsed = parseSteamInput(valueToCheck);
       let steamId64: string;
 
       if (parsed.type === 'vanity') {
@@ -115,6 +137,10 @@ function SearchForm({ status, onStatusChange, onProfileLoad, onFriendsLoad, onLo
     } finally {
       setIsChecking(false);
     }
+  };
+
+  const handleCheck = () => {
+    doCheck();
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
