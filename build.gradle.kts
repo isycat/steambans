@@ -335,6 +335,7 @@ jib {
         environment = mapOf(
             "SPRING_PROFILES_ACTIVE" to "prod"
         )
+        creationTime = "USE_CURRENT_TIMESTAMP"
     }
 }
 
