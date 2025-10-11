@@ -12,7 +12,6 @@ class ProductionWebConfig : WebMvcConfigurer {
         // Serve built frontend assets from dist directory
         registry
             .addResourceHandler("/**")
-            .addResourceLocations("classpath:/static/dist/")
             .addResourceLocations("classpath:/static/")
             .setCachePeriod(3600)
     }
