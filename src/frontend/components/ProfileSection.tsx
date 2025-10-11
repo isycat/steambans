@@ -129,7 +129,7 @@ function ProfileSection({summary, isLoading}: ProfileSectionProps) {
                             />
                         </a>
                         <a
-                            href={`https://www.faceit.com/en/search/players?q=${encodeURIComponent(summary.persona || '')}`}
+                            href={`https://www.faceit.com/en/search/player/${summary.id64}`}
                             target="_blank"
                             rel="noopener noreferrer"
                             title="Faceit"
