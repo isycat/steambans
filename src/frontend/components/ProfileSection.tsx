@@ -31,7 +31,7 @@ function ProfileSection({ summary, isLoading }: ProfileSectionProps) {
       const now = new Date();
       const years = Math.floor((now.getTime() - date.getTime()) / (365.25 * 24 * 60 * 60 * 1000));
       const formattedDate = date.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
-      text += `, ${formattedDate} (${years} year${years !== 1 ? 's' : ''})`;
+      text += `, created ${formattedDate} (${years} year${years !== 1 ? 's' : ''}) ago`;
     }
 
     // Friends info
