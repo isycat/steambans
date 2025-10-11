@@ -126,9 +126,34 @@ function ProfileSection({ summary, isLoading }: ProfileSectionProps) {
               href={`https://steamcommunity.com/profiles/${summary.id64}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-sm text-blue-600 hover:underline dark:text-blue-400"
+              title="Steam Profile"
+              className="inline-flex items-center justify-center w-8 h-8 rounded border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-300 dark:hover:bg-slate-600"
             >
-              Profile
+              <svg className="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M12 2a10 10 0 0 0-10 10 10 10 0 0 0 10 10 10 10 0 0 0 10-10A10 10 0 0 0 12 2zm0 2a8 8 0 0 1 8 8 8 8 0 0 1-8 8 8 8 0 0 1-8-8 8 8 0 0 1 8-8z"/>
+              </svg>
+            </a>
+            <a
+              href={`https://steamdb.info/calculator/${summary.id64}/`}
+              target="_blank"
+              rel="noopener noreferrer"
+              title="SteamDB"
+              className="inline-flex items-center justify-center w-8 h-8 rounded border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-300 dark:hover:bg-slate-600"
+            >
+              <svg className="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M4 6h16v2H4zm0 5h16v2H4zm0 5h16v2H4z"/>
+              </svg>
+            </a>
+            <a
+              href={`https://steamrep.com/profiles/${summary.id64}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              title="SteamRep"
+              className="inline-flex items-center justify-center w-8 h-8 rounded border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-300 dark:hover:bg-slate-600"
+            >
+              <svg className="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M12 2L2 7v10c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V7l-10-5z"/>
+              </svg>
             </a>
           </div>
         )}

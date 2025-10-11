@@ -32,6 +32,7 @@ function App() {
         <Header />
 
         <SearchForm
+          status={status}
           onStatusChange={setStatus}
           onProfileLoad={(summary) => {
             setProfileSummary(summary);
@@ -46,12 +47,6 @@ function App() {
             setIsLoadingFriends(true);
           }}
         />
-
-        <div className="text-sm text-slate-700 dark:text-slate-300 mt-4">
-          <span className={status.kind === 'error' ? 'text-rose-700' : status.kind === 'warn' ? 'text-amber-700' : ''}>
-            {status.message}
-          </span>
-        </div>
 
         <ProfileSection
           summary={profileSummary}
