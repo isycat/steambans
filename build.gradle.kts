@@ -74,10 +74,24 @@ val frontendDev by tasks.registering {
             File(nodeDir, "bin/npm")
         }
         
-        val process = ProcessBuilder(npmExec.absolutePath, "run", "dev")
+        // Create ProcessBuilder with environment inheritance
+        val processBuilder = ProcessBuilder(npmExec.absolutePath, "run", "dev")
             .directory(project.projectDir)
             .redirectErrorStream(true)
-            .start()
+        
+        // Inherit environment variables from current process
+        val env = processBuilder.environment()
+        // Add node bin directory to PATH
+        val pathSeparator = if (System.getProperty("os.name").lowercase().contains("windows")) ";" else ":"
+        val nodeBinDir = if (System.getProperty("os.name").lowercase().contains("windows")) {
+            nodeDir.absolutePath
+        } else {
+            File(nodeDir, "bin").absolutePath
+        }
+        val currentPath = env.get("PATH") ?: ""
+        env.put("PATH", nodeBinDir + pathSeparator + currentPath)
+        
+        val process = processBuilder.start()
         
         // Get process PID for tree cleanup
         val pid = process.pid()
