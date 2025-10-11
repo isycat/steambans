@@ -22,7 +22,7 @@ Steam VAC & Friends Checker - A Spring Boot application that checks Steam accoun
 
 ### Development (with IntelliJ IDEA)
 
-See [INTELLIJ_SETUP.md](INTELLIJ_SETUP.md) for one-click development setup.
+See [INTELLIJ_SETUP.md](docs/INTELLIJ_SETUP.md) for one-click development setup.
 
 ### Development (Command Line)
 
@@ -49,8 +49,8 @@ Then open http://localhost:8080
 
 ## Documentation
 
-- **[Frontend Development Guide](FRONTEND_DEV.md)** - TypeScript/React architecture and development workflow
-- **[IntelliJ Setup Guide](INTELLIJ_SETUP.md)** - One-click compound run configuration
+- **[Frontend Development Guide](docs/FRONTEND_DEV.md)** - TypeScript/React architecture and development workflow
+- **[IntelliJ Setup Guide](docs/INTELLIJ_SETUP.md)** - One-click compound run configuration
 
 ## Requirements
 
