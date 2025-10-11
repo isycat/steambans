@@ -8,7 +8,7 @@ import org.springframework.test.context.TestPropertySource
 import kotlin.test.assertTrue
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-@TestPropertySource(properties = ["steam.api.key=test-key"])
+@TestPropertySource(properties = ["steam.api.key=test-key", "spring.profiles.active=prod"])
 class SteambansApplicationTests {
 
     @Autowired
@@ -31,8 +31,8 @@ class SteambansApplicationTests {
         val response = restTemplate.getForEntity("/76561198000000000", String::class.java)
         assertTrue(response.statusCode.is2xxSuccessful)
         assertTrue(response.body?.contains("Steam VAC & Friends Checker") ?: false)
-        // Verify the page loads with the steam ID in the URL path
-        assertTrue(response.body?.contains("profileInput") ?: false)
+        // Verify the page loads with the root div for React
+        assertTrue(response.body?.contains("id=\"root\"") ?: false)
     }
 
     @Test
@@ -40,8 +40,8 @@ class SteambansApplicationTests {
         val response = restTemplate.getForEntity("/gabelogannewell", String::class.java)
         assertTrue(response.statusCode.is2xxSuccessful)
         assertTrue(response.body?.contains("Steam VAC & Friends Checker") ?: false)
-        // Verify the page loads with the vanity name in the URL path
-        assertTrue(response.body?.contains("profileInput") ?: false)
+        // Verify the page loads with the root div for React
+        assertTrue(response.body?.contains("id=\"root\"") ?: false)
     }
 
     @Test
