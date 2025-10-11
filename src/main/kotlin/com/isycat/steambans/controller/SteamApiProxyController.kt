@@ -53,6 +53,11 @@ class SteamApiProxyController(
             ResponseEntity
                 .status(e.statusCode)
                 .body(e.responseBodyAsString)
+        } catch (e: org.springframework.web.client.ResourceAccessException) {
+            logger.error("Failed to connect to Steam API", e)
+            ResponseEntity
+                .status(HttpStatus.BAD_GATEWAY)
+                .body("{\"error\": \"Unable to reach Steam API. The service may be down or experiencing issues.\"}")
         } catch (e: Exception) {
             logger.error("Unknown internal error ${HttpStatus.INTERNAL_SERVER_ERROR}", e)
             ResponseEntity

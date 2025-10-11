@@ -21,6 +21,12 @@ interface FriendsResponse {
 export async function resolveVanityUrl(vanityName: string): Promise<string> {
     try {
         const res = await fetch(`${API_BASE}/ISteamUser/ResolveVanityURL/v0001/?vanityurl=${encodeURIComponent(vanityName)}`);
+        
+        // Check for backend connectivity issues
+        if (!res.ok && (res.status === 502 || res.status === 503 || res.status === 504)) {
+            throw new Error('Unable to connect to backend server. The server may be down or unavailable.');
+        }
+        
         if (!res.ok) throw new Error(`Failed to resolve vanity name: ${res.statusText}`);
 
         const data = await res.json();
@@ -39,6 +45,12 @@ export async function resolveVanityUrl(vanityName: string): Promise<string> {
 export async function getPlayerSummary(steamId64: string): Promise<SteamPlayer> {
     try {
         const res = await fetch(`${API_BASE}/ISteamUser/GetPlayerSummaries/v0002/?steamids=${steamId64}`);
+        
+        // Check for backend connectivity issues
+        if (!res.ok && (res.status === 502 || res.status === 503 || res.status === 504)) {
+            throw new Error('Unable to connect to backend server. The server may be down or unavailable.');
+        }
+        
         if (!res.ok) throw new Error(`Failed to fetch player summary: ${res.statusText}`);
 
         const data: PlayerResponse = await res.json();
@@ -57,6 +69,12 @@ export async function getPlayerSummary(steamId64: string): Promise<SteamPlayer> 
 export async function getPlayerBans(steamId64: string): Promise<BanInfo> {
     try {
         const res = await fetch(`${API_BASE}/ISteamUser/GetPlayerBans/v1/?steamids=${steamId64}`);
+        
+        // Check for backend connectivity issues
+        if (!res.ok && (res.status === 502 || res.status === 503 || res.status === 504)) {
+            throw new Error('Unable to connect to backend server. The server may be down or unavailable.');
+        }
+        
         if (!res.ok) throw new Error(`Failed to fetch player bans: ${res.statusText}`);
 
         const data: BansResponse = await res.json();
@@ -75,6 +93,12 @@ export async function getPlayerBans(steamId64: string): Promise<BanInfo> {
 export async function getFriendsList(steamId64: string): Promise<Friend[]> {
     try {
         const res = await fetch(`${API_BASE}/ISteamUser/GetFriendList/v0001/?steamid=${steamId64}&relationship=friend`);
+        
+        // Check for backend connectivity issues
+        if (!res.ok && (res.status === 502 || res.status === 503 || res.status === 504)) {
+            throw new Error('Unable to connect to backend server. The server may be down or unavailable.');
+        }
+        
         if (!res.ok) {
             if (res.status === 401) {
                 throw new Error('Friends list is private');
