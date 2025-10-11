@@ -1,0 +1,13 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer components {
+  .badge {
+    @apply inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium;
+  }
+
+  .spinner {
+    @apply w-8 h-8 border-4 border-slate-200 border-t-slate-600 rounded-full animate-spin;
+  }
+}
