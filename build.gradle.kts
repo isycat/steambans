@@ -65,7 +65,7 @@ val frontendDev by tasks.registering {
     dependsOn(npmInstall)
     group = "application"
     description = "Runs Vite dev server with proper process cleanup"
-    
+
     doLast {
         val nodeDir = node.resolvedNodeDir.get().asFile
         val npmExec = if (System.getProperty("os.name").lowercase().contains("windows")) {
@@ -73,12 +73,12 @@ val frontendDev by tasks.registering {
         } else {
             File(nodeDir, "bin/npm")
         }
-        
+
         // Create ProcessBuilder with environment inheritance
         val processBuilder = ProcessBuilder(npmExec.absolutePath, "run", "dev")
             .directory(project.projectDir)
             .redirectErrorStream(true)
-        
+
         // Inherit environment variables from current process
         val env = processBuilder.environment()
         // Add node bin directory to PATH
@@ -88,21 +88,21 @@ val frontendDev by tasks.registering {
         } else {
             File(nodeDir, "bin").absolutePath
         }
-        val currentPath = env.get("PATH") ?: ""
-        env.put("PATH", nodeBinDir + pathSeparator + currentPath)
-        
+        val currentPath = env["PATH"] ?: ""
+        env["PATH"] = nodeBinDir + pathSeparator + currentPath
+
         val process = processBuilder.start()
-        
+
         // Get process PID for tree cleanup
         val pid = process.pid()
-        
+
         // Function to kill process tree
         fun killProcessTree() {
             println("Stopping Vite dev server and all child processes...")
             try {
                 // Kill the entire process tree
                 if (System.getProperty("os.name").lowercase().contains("windows")) {
-                    // On Windows, use taskkill to kill process tree
+                    // On Windows, use taskkill to kill the process tree
                     Runtime.getRuntime().exec(arrayOf("taskkill", "/F", "/T", "/PID", pid.toString()))
                         .waitFor(3, TimeUnit.SECONDS)
                 } else {
@@ -114,7 +114,7 @@ val frontendDev by tasks.registering {
                     Runtime.getRuntime().exec(arrayOf("kill", "-KILL", "-$pid"))
                         .waitFor(1, TimeUnit.SECONDS)
                 }
-                
+
                 // Also try Gradle's built-in destroy
                 process.destroy()
                 if (!process.waitFor(2, TimeUnit.SECONDS)) {
@@ -125,28 +125,28 @@ val frontendDev by tasks.registering {
                 // Last resort
                 try {
                     process.destroyForcibly()
-                } catch (e2: Exception) {
+                } catch (_: Exception) {
                     // Ignore
                 }
             }
         }
-        
+
         // Add shutdown hook to clean up the entire process tree
         val shutdownHook = Thread { killProcessTree() }
         Runtime.getRuntime().addShutdownHook(shutdownHook)
-        
+
         // Stream output and check for interruption
         val reader = Thread {
             try {
                 process.inputStream.bufferedReader().forEachLine { line ->
                     println(line)
                 }
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 // Process terminated
             }
         }
         reader.start()
-        
+
         try {
             // Wait for process, checking for interruption periodically
             while (process.isAlive) {
@@ -157,23 +157,23 @@ val frontendDev by tasks.registering {
                 }
                 Thread.sleep(500)
             }
-            
+
             // If process terminated normally, get exit code
             if (!Thread.currentThread().isInterrupted) {
                 val exitCode = process.waitFor()
-                
+
                 // Remove shutdown hook since process already terminated
                 try {
                     Runtime.getRuntime().removeShutdownHook(shutdownHook)
-                } catch (e: IllegalStateException) {
+                } catch (_: IllegalStateException) {
                     // Already shutting down, ignore
                 }
-                
+
                 if (exitCode != 0 && exitCode != 130) { // 130 = SIGINT (Ctrl+C)
                     throw GradleException("Vite dev server failed with exit code $exitCode")
                 }
             }
-        } catch (e: InterruptedException) {
+        } catch (_: InterruptedException) {
             println("Task interrupted, stopping Vite...")
             killProcessTree()
             Thread.currentThread().interrupt() // Restore interrupt status
@@ -185,7 +185,7 @@ val frontendDev by tasks.registering {
 tasks.register("dev") {
     group = "application"
     description = "Runs both backend and frontend development servers in a single terminal"
-    
+
     doFirst {
         println("Starting development servers...")
         println("Backend will run on: http://localhost:8080")
@@ -193,30 +193,30 @@ tasks.register("dev") {
         println("Press Ctrl+C to stop both servers")
         println("")
     }
-    
+
     doLast {
         val gradlew = if (System.getProperty("os.name").lowercase().contains("windows")) {
             "gradlew.bat"
         } else {
             "./gradlew"
         }
-        
+
         val backendProcess = ProcessBuilder(gradlew, "bootRun", "--console=plain")
             .directory(project.projectDir)
             .redirectErrorStream(true)
             .start()
-            
+
         val frontendProcess = ProcessBuilder(gradlew, "frontendDev", "--console=plain")
             .directory(project.projectDir)
             .redirectErrorStream(true)
             .start()
-        
+
         // Track all processes and their PIDs for cleanup
         val processes = listOf(
             backendProcess to backendProcess.pid(),
             frontendProcess to frontendProcess.pid()
         )
-        
+
         // Function to kill all process trees
         fun killAllProcesses() {
             println("Shutting down development servers...")
@@ -235,7 +235,7 @@ tasks.register("dev") {
                         Runtime.getRuntime().exec(arrayOf("kill", "-KILL", "-$pid"))
                             .waitFor(1, TimeUnit.SECONDS)
                     }
-                    
+
                     // Also try Gradle's built-in destroy
                     process.destroy()
                     if (!process.waitFor(2, TimeUnit.SECONDS)) {
@@ -246,35 +246,35 @@ tasks.register("dev") {
                 }
             }
         }
-        
+
         // Add shutdown hook to forcibly stop all processes and their children
         val shutdownHook = Thread { killAllProcesses() }
         Runtime.getRuntime().addShutdownHook(shutdownHook)
-        
+
         // Read output from both processes and prefix
         val backendReader = Thread {
             try {
                 backendProcess.inputStream.bufferedReader().forEachLine { line ->
                     println("[BE] $line")
                 }
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 // Process terminated, which is expected
             }
         }
-        
+
         val frontendReader = Thread {
             try {
                 frontendProcess.inputStream.bufferedReader().forEachLine { line ->
                     println("[FE] $line")
                 }
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 // Process terminated, which is expected
             }
         }
-        
+
         backendReader.start()
         frontendReader.start()
-        
+
         try {
             // Wait for both processes, checking for interruption periodically
             while (backendProcess.isAlive || frontendProcess.isAlive) {
@@ -285,24 +285,24 @@ tasks.register("dev") {
                 }
                 Thread.sleep(500)
             }
-            
+
             // If processes terminated normally, check exit codes
             if (!Thread.currentThread().isInterrupted) {
                 val backendExit = backendProcess.waitFor()
                 val frontendExit = frontendProcess.waitFor()
-                
+
                 // Remove shutdown hook since processes already terminated
                 try {
                     Runtime.getRuntime().removeShutdownHook(shutdownHook)
-                } catch (e: IllegalStateException) {
+                } catch (_: IllegalStateException) {
                     // Already shutting down, ignore
                 }
-                
+
                 if (backendExit != 0 || frontendExit != 0) {
                     throw GradleException("One or more dev servers failed")
                 }
             }
-        } catch (e: InterruptedException) {
+        } catch (_: InterruptedException) {
             println("Task interrupted, stopping servers...")
             killAllProcesses()
             Thread.currentThread().interrupt() // Restore interrupt status
