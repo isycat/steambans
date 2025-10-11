@@ -126,34 +126,57 @@ function ProfileSection({ summary, isLoading }: ProfileSectionProps) {
               href={`https://steamcommunity.com/profiles/${summary.id64}`}
               target="_blank"
               rel="noopener noreferrer"
-              title="Steam Profile"
-              className="inline-flex items-center justify-center w-8 h-8 rounded border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-300 dark:hover:bg-slate-600"
+              title="Steam"
+              className="inline-flex items-center justify-center w-6 h-6 rounded hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
             >
-              <svg className="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M12 2a10 10 0 0 0-10 10 10 10 0 0 0 10 10 10 10 0 0 0 10-10A10 10 0 0 0 12 2zm0 2a8 8 0 0 1 8 8 8 8 0 0 1-8 8 8 8 0 0 1-8-8 8 8 0 0 1 8-8z"/>
-              </svg>
+              <img 
+                src="https://steamcommunity.com/favicon.ico" 
+                alt="Steam" 
+                className="w-4 h-4"
+                style={{ imageRendering: 'auto' }}
+              />
             </a>
             <a
-              href={`https://steamdb.info/calculator/${summary.id64}/`}
+              href={`https://www.faceit.com/en/search/players?q=${encodeURIComponent(summary.persona || '')}`}
               target="_blank"
               rel="noopener noreferrer"
-              title="SteamDB"
-              className="inline-flex items-center justify-center w-8 h-8 rounded border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-300 dark:hover:bg-slate-600"
+              title="Faceit"
+              className="inline-flex items-center justify-center w-6 h-6 rounded hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
             >
-              <svg className="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M4 6h16v2H4zm0 5h16v2H4zm0 5h16v2H4z"/>
-              </svg>
+              <img 
+                src="https://www.faceit.com/favicon.ico" 
+                alt="Faceit" 
+                className="w-4 h-4"
+                style={{ imageRendering: 'auto' }}
+              />
             </a>
             <a
-              href={`https://steamrep.com/profiles/${summary.id64}`}
+              href={`https://csstats.gg/player/${summary.id64}`}
               target="_blank"
               rel="noopener noreferrer"
-              title="SteamRep"
-              className="inline-flex items-center justify-center w-8 h-8 rounded border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-300 dark:hover:bg-slate-600"
+              title="CSStats.gg"
+              className="inline-flex items-center justify-center w-6 h-6 rounded hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
             >
-              <svg className="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M12 2L2 7v10c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V7l-10-5z"/>
-              </svg>
+              <img 
+                src="https://csstats.gg/favicon.ico" 
+                alt="CSStats.gg" 
+                className="w-4 h-4"
+                style={{ imageRendering: 'auto' }}
+              />
+            </a>
+            <a
+              href={`https://leetify.com/app/profile/${summary.id64}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              title="Leetify"
+              className="inline-flex items-center justify-center w-6 h-6 rounded hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
+            >
+              <img 
+                src="https://leetify.com/favicon.ico" 
+                alt="Leetify" 
+                className="w-4 h-4"
+                style={{ imageRendering: 'auto' }}
+              />
             </a>
           </div>
         )}

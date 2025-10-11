@@ -68,18 +68,63 @@ val frontendDev by tasks.registering(com.github.gradle.node.npm.task.NpmTask::cl
 // Combined dev task that runs both backend and frontend
 tasks.register("dev") {
     group = "application"
-    description = "Runs both backend and frontend development servers"
+    description = "Runs both backend and frontend development servers in a single terminal"
     
     doFirst {
         println("Starting development servers...")
         println("Backend will run on: http://localhost:8080")
         println("Frontend will run on: http://localhost:3000")
+        println("Press Ctrl+C to stop both servers")
         println("")
-        println("Note: This task starts the backend. You need to run './gradlew frontendDev' in a separate terminal")
-        println("Or use IntelliJ IDEA compound run configuration for true one-click experience.")
     }
     
-    finalizedBy("bootRun")
+    doLast {
+        val gradlew = if (System.getProperty("os.name").lowercase().contains("windows")) {
+            "gradlew.bat"
+        } else {
+            "./gradlew"
+        }
+        
+        val backendProcess = ProcessBuilder(gradlew, "bootRun", "--console=plain")
+            .directory(project.projectDir)
+            .redirectErrorStream(true)
+            .start()
+            
+        val frontendProcess = ProcessBuilder(gradlew, "frontendDev", "--console=plain")
+            .directory(project.projectDir)
+            .redirectErrorStream(true)
+            .start()
+        
+        // Add shutdown hooks to stop processes
+        Runtime.getRuntime().addShutdownHook(Thread {
+            backendProcess.destroy()
+            frontendProcess.destroy()
+        })
+        
+        // Read output from both processes and prefix
+        val backendReader = Thread {
+            backendProcess.inputStream.bufferedReader().forEachLine { line ->
+                println("[BE] $line")
+            }
+        }
+        
+        val frontendReader = Thread {
+            frontendProcess.inputStream.bufferedReader().forEachLine { line ->
+                println("[FE] $line")
+            }
+        }
+        
+        backendReader.start()
+        frontendReader.start()
+        
+        // Wait for both processes
+        val backendExit = backendProcess.waitFor()
+        val frontendExit = frontendProcess.waitFor()
+        
+        if (backendExit != 0 || frontendExit != 0) {
+            throw GradleException("One or more dev servers failed")
+        }
+    }
 }
 
 // Ensure frontend is built before processing resources
@@ -108,4 +153,17 @@ jib {
             "SPRING_PROFILES_ACTIVE" to "prod"
         )
     }
+}
+
+// Ensure Jib builds include the frontend
+tasks.named("jib") {
+    dependsOn(frontendBuild)
+}
+
+tasks.named("jibDockerBuild") {
+    dependsOn(frontendBuild)
+}
+
+tasks.named("jibBuildTar") {
+    dependsOn(frontendBuild)
 }
