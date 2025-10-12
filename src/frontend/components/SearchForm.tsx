@@ -190,12 +190,12 @@ function SearchForm({status, onStatusChange, onProfileLoad, onFriendsLoad, onLoa
                             onChange={(e) => setInput(e.target.value)}
                             onKeyDown={handleKeyDown}
                             placeholder="e.g. gabelogannewell, https://steamcommunity.com/id/yourname, 76561198000000000, [U:1:123456], STEAM_1:1:123456"
-                            className="flex-1 px-3 h-10 rounded-xl border placeholder-gray-500 border-gray-300 focus:border-gray-400 focus:ring focus:ring-gray-200/60 dark:border-gray-600 dark:placeholder-gray-400 dark:focus:border-gray-500 dark:focus:ring-gray-700/60 bg-gray-100 text-gray-900 dark:bg-gray-950 dark:text-gray-50"
+                            className="input-field"
                         />
                         <button
                             onClick={handleCheck}
                             disabled={isChecking}
-                            className="h-10 px-5 text-sm font-medium text-gray-900 focus:outline-none bg-white rounded-lg border border-gray-200 hover:bg-gray-100 hover:text-blue-700 focus:z-10 focus:ring-4 focus:ring-gray-100 dark:focus:ring-gray-700 dark:bg-gray-800 dark:text-gray-400 dark:border-gray-600 dark:hover:text-white dark:hover:bg-gray-700 disabled:opacity-50"
+                            className="btn-primary"
                         >
                             {isChecking ? 'Checking...' : 'Check'}
                         </button>
@@ -203,7 +203,7 @@ function SearchForm({status, onStatusChange, onProfileLoad, onFriendsLoad, onLoa
                 </label>
             </div>
 
-            <div className="text-sm text-gray-700 dark:text-gray-300">
+            <div className="text-sm text-secondary">
         <span
             className={status.kind === 'error' ? 'text-rose-700 dark:text-rose-400' : status.kind === 'warn' ? 'text-amber-700 dark:text-amber-400' : ''}>
           {status.message}

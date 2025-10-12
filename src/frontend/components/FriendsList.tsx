@@ -26,7 +26,7 @@ function FriendsList({friends}: FriendsListProps) {
 
     if (friends.length === 0) {
         return (
-            <div className="py-8 text-center text-gray-500 dark:text-gray-400">
+            <div className="empty-state">
                 No friends data loaded
             </div>
         );
@@ -36,7 +36,7 @@ function FriendsList({friends}: FriendsListProps) {
         <>
             <div className="flex items-center justify-between mb-4">
                 <h2 className="text-xl font-semibold">Friends List</h2>
-                <div className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
+                <div className="flex items-center gap-2 text-sm text-muted">
                     <span>{friends.length} friends listed</span>
                     {vacCount > 0 && (
                         <Badge variant="vac">
@@ -50,7 +50,7 @@ function FriendsList({friends}: FriendsListProps) {
                     )}
                 </div>
             </div>
-            <ul className="border-t border-gray-100 dark:border-gray-700 divide-y divide-gray-100 dark:divide-gray-700 -mx-4 sm:-mx-6">
+            <ul className="friend-list-container">
                 {sortedFriends.map((friend) => (
                     <FriendListItem key={friend.player.steamid} friend={friend}/>
                 ))}

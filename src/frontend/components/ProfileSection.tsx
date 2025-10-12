@@ -101,11 +101,11 @@ function ProfileSection({summary, friends, isLoading}: ProfileSectionProps) {
                     <div className="relative">
                         <dl className="grid grid-cols-2 gap-3 text-sm mt-3">
                             <div>
-                                <dt className="text-gray-500 dark:text-gray-400">Ban Status</dt>
+                                <dt className="text-muted">Ban Status</dt>
                                 <dd>{summary ? <BanStatusDisplay summary={summary}/> : '—'}</dd>
                             </div>
                             <div>
-                                <dt className="text-gray-500 dark:text-gray-400">Account Age</dt>
+                                <dt className="text-muted">Account Age</dt>
                                 <dd>{summary ? formatAccountAge(summary.timeCreated) : '—'}</dd>
                             </div>
                         </dl>
