@@ -6,6 +6,9 @@ interface ProfileSectionProps {
     isLoading: boolean;
 }
 
+const iconButtonClass="w-7 h-7 inline-flex items-center justify-center rounded hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors";
+const buttonIconClass="w-5 h-5";
+
 function ProfileSection({summary, friends, isLoading}: ProfileSectionProps) {
     const vacCount = friends.filter((f) => f.bans.VACBanned).length;
     const gameCount = friends.filter((f) => f.bans.NumberOfGameBans > 0).length;
@@ -137,12 +140,12 @@ function ProfileSection({summary, friends, isLoading}: ProfileSectionProps) {
                             target="_blank"
                             rel="noopener noreferrer"
                             title="Steam"
-                            className="inline-flex items-center justify-center w-6 h-6 rounded hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
+                            className={iconButtonClass}
                         >
                             <img
                                 src="https://steamcommunity.com/favicon.ico"
                                 alt="Steam"
-                                className="w-4 h-4"
+                                className={buttonIconClass}
                                 style={{imageRendering: 'auto'}}
                             />
                         </a>
@@ -151,12 +154,12 @@ function ProfileSection({summary, friends, isLoading}: ProfileSectionProps) {
                             target="_blank"
                             rel="noopener noreferrer"
                             title="Faceit"
-                            className="inline-flex items-center justify-center w-6 h-6 rounded hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
+                            className={iconButtonClass}
                         >
                             <img
                                 src="https://www.faceit.com/favicon.ico"
                                 alt="Faceit"
-                                className="w-4 h-4"
+                                className={buttonIconClass}
                                 style={{imageRendering: 'auto'}}
                             />
                         </a>
@@ -165,12 +168,12 @@ function ProfileSection({summary, friends, isLoading}: ProfileSectionProps) {
                             target="_blank"
                             rel="noopener noreferrer"
                             title="CSStats.gg"
-                            className="inline-flex items-center justify-center w-6 h-6 rounded hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
+                            className={iconButtonClass}
                         >
                             <img
                                 src="https://csstats.gg/favicon.ico"
                                 alt="CSStats.gg"
-                                className="w-4 h-4"
+                                className={buttonIconClass}
                                 style={{imageRendering: 'auto'}}
                             />
                         </a>
@@ -179,12 +182,12 @@ function ProfileSection({summary, friends, isLoading}: ProfileSectionProps) {
                             target="_blank"
                             rel="noopener noreferrer"
                             title="Leetify"
-                            className="inline-flex items-center justify-center w-6 h-6 rounded hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
+                            className={iconButtonClass}
                         >
                             <img
                                 src="https://leetify.com/favicon.ico"
                                 alt="Leetify"
-                                className="w-4 h-4"
+                                className={buttonIconClass}
                                 style={{imageRendering: 'auto'}}
                             />
                         </a>
