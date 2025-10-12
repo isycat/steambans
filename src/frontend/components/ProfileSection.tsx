@@ -2,6 +2,7 @@ import ProfileLinks from './ProfileLinks';
 import BanStatusDisplay from './BanStatusDisplay';
 import FriendsList from './FriendsList';
 import type {ProfileSummary, FriendData} from '../types/steam';
+import {getYearsBetween} from '../utils/dateUtils';
 
 interface ProfileSectionProps {
     summary: ProfileSummary | null;
@@ -32,8 +33,7 @@ function ProfileSection({summary, friends, isLoading}: ProfileSectionProps) {
         // Account age
         if (summary.timeCreated) {
             const date: Date = new Date(summary.timeCreated * 1000);
-            const now: Date = new Date();
-            const years: number = Math.floor((now.getTime() - date.getTime()) / (365.25 * 24 * 60 * 60 * 1000));
+            const years: number = getYearsBetween(date);
             const formattedDate: string = date.toLocaleDateString('en-US', {year: 'numeric', month: 'short', day: 'numeric'});
             text += `, created ${formattedDate} (${years} year${years !== 1 ? 's' : ''}) ago`;
         }
@@ -72,8 +72,7 @@ function ProfileSection({summary, friends, isLoading}: ProfileSectionProps) {
     const formatAccountAge = (timestamp?: number) => {
         if (!timestamp) return '—';
         const date = new Date(timestamp * 1000);
-        const now = new Date();
-        const years = Math.floor((now.getTime() - date.getTime()) / (365.25 * 24 * 60 * 60 * 1000));
+        const years = getYearsBetween(date);
         const formattedDate = date.toLocaleDateString('en-US', {year: 'numeric', month: 'short', day: 'numeric'});
         return `${formattedDate} (${years} years)`;
     };
