@@ -2,7 +2,6 @@ import {useState, useEffect} from 'react';
 import Header from './components/Header';
 import SearchForm from './components/SearchForm';
 import ProfileSection from './components/ProfileSection';
-import FriendsSection from './components/FriendsSection';
 import {useTheme} from './components/ThemeProvider';
 import type {ProfileSummary, FriendData} from './types/steam';
 
@@ -14,8 +13,7 @@ function App() {
     });
     const [profileSummary, setProfileSummary] = useState<ProfileSummary | null>(null);
     const [friends, setFriends] = useState<FriendData[]>([]);
-    const [isLoadingProfile, setIsLoadingProfile] = useState(false);
-    const [isLoadingFriends, setIsLoadingFriends] = useState(false);
+    const [isLoading, setIsLoading] = useState(false);
 
     useEffect(() => {
         // Apply theme to document element
@@ -28,7 +26,6 @@ function App() {
 
     const handleProfileLoadWithUrl = (summary: ProfileSummary) => {
         setProfileSummary(summary);
-        setIsLoadingProfile(false);
 
         // Update URL with resolved Steam ID
         try {
@@ -52,22 +49,17 @@ function App() {
                     onProfileLoad={handleProfileLoadWithUrl}
                     onFriendsLoad={(friendsData) => {
                         setFriends(friendsData);
-                        setIsLoadingFriends(false);
+                        setIsLoading(false);
                     }}
                     onLoadingStart={() => {
-                        setIsLoadingProfile(true);
-                        setIsLoadingFriends(true);
+                        setIsLoading(true);
                     }}
                 />
 
                 <ProfileSection
                     summary={profileSummary}
-                    isLoading={isLoadingProfile}
-                />
-
-                <FriendsSection
                     friends={friends}
-                    isLoading={isLoadingFriends}
+                    isLoading={isLoading}
                 />
             </div>
         </div>

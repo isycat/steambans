@@ -14,7 +14,7 @@ Steam VAC & Friends Checker - A Spring Boot application that checks Steam accoun
 - Check Steam accounts by vanity name, profile URL, or Steam ID (multiple formats supported)
 - View VAC ban status and history
 - Analyze friends lists for VAC/game bans
-- Client-side caching with 24-hour TTL
+- Client-side caching with 24-hour TTL and automatic version management
 - Dark/light theme support
 - Hot module replacement for development
 
@@ -83,6 +83,14 @@ The application uses the `STEAM_API_KEY` environment variable. Make sure to set 
 
 **Development**: Uses `dev` profile (Vite dev server on port 3000)
 **Production**: Uses `prod` profile (serves bundled assets from port 8080)
+
+### Cache Management
+
+The frontend uses browser localStorage for caching friend data with a 24-hour TTL. The cache has automatic versioning:
+
+- **For developers**: When modifying the cache schema or usage in `src/frontend/utils/cache.ts`, increment the `CACHE_VERSION` constant
+- The version check runs automatically on page load and clears incompatible cache data
+- Users can manually clear the cache via the menu in the top-right corner
 
 ## API Endpoints
 
