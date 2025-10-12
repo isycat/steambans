@@ -8,6 +8,6 @@
     }
 
     .spinner {
-        @apply w-8 h-8 border-4 border-slate-200 border-t-slate-600 rounded-full animate-spin;
+        @apply w-8 h-8 border-4 border-gray-200 border-t-gray-600 rounded-full animate-spin;
     }
 }

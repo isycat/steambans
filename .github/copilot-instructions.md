@@ -136,7 +136,7 @@ export STEAM_API_KEY=your-api-key-here
 ### Modifying the UI
 - Edit `src/frontend/index.html`
 - The application uses Tailwind CSS via CDN
-- Follow existing dark mode class patterns (`dark:bg-slate-900`, etc.)
+- Follow existing dark mode class patterns (`dark:bg-gray-900`, etc.)
 
 ## Security Considerations
 

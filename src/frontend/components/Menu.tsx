@@ -30,7 +30,7 @@ function Menu() {
                 aria-label="Menu"
                 aria-expanded={isOpen}
                 onClick={handleToggle}
-                className="inline-flex items-center justify-center w-9 h-9 rounded-full border border-slate-300 bg-white text-slate-700 shadow-sm hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                className="inline-flex items-center justify-center w-9 h-9 rounded-full border border-gray-300 bg-white text-gray-700 shadow-sm hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700"
             >
                 <svg className="w-5 h-5" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6h16M4 12h16M4 18h16"/>
@@ -45,13 +45,13 @@ function Menu() {
                     />
                     <div
                         ref={menuRef}
-                        className="absolute right-0 mt-2 w-48 rounded-lg border border-slate-300 bg-white shadow-lg dark:border-slate-600 dark:bg-slate-800"
+                        className="absolute right-0 mt-2 w-48 rounded-lg border border-gray-300 bg-white shadow-lg dark:border-gray-600 dark:bg-gray-800"
                     >
                         <div className="py-1">
                             <button
                                 type="button"
                                 onClick={handleThemeToggle}
-                                className="w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-700 flex items-center gap-2"
+                                className="w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-700 flex items-center gap-2"
                             >
                                 <span>{theme === 'dark' ? '☀️' : '🌙'}</span>
                                 <span>Switch to {theme === 'dark' ? 'light' : 'dark'} mode</span>
@@ -59,7 +59,7 @@ function Menu() {
                             <button
                                 type="button"
                                 onClick={handleClearCache}
-                                className="w-full text-left px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-700"
+                                className="w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-700"
                             >
                                 Clear Cache
                             </button>

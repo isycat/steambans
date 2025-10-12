@@ -6,7 +6,7 @@ function Header() {
                     Steam VAC & Friends Checker
                 </a>
             </h1>
-            <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">
+            <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
                 Enter a Steam profile <span className="font-medium">vanity name</span>, a
                 full <span className="font-medium">profile URL</span>, or a <span
                 className="font-medium">Steam ID</span>
