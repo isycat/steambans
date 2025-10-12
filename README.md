@@ -22,22 +22,17 @@ Steam VAC & Friends Checker - A Spring Boot application that checks Steam accoun
 
 ### Testing (No API Key Required)
 
-Run the application with the mock backend for testing:
-
 ```bash
 SPRING_PROFILES_ACTIVE=mock ./gradlew bootRun
 ```
 
-Then visit http://localhost:8080/gabelogannewell to see the test profile with friends.
+Visit http://localhost:8080/gabelogannewell to see the test profile. See [Mock Backend Guide](docs/MOCK_BACKEND.md) for details.
 
-See [Mock Backend Documentation](docs/MOCK_BACKEND.md) for details.
+### Development
 
-### Development (with IntelliJ IDEA)
+**IntelliJ IDEA**: See [IntelliJ Setup Guide](docs/INTELLIJ_SETUP.md) for one-click setup.
 
-See [INTELLIJ_SETUP.md](docs/INTELLIJ_SETUP.md) for one-click development setup.
-
-### Development (Command Line)
-
+**Command Line**:
 ```bash
 # Terminal 1 - Backend
 export STEAM_API_KEY=your-api-key-here
@@ -47,7 +42,7 @@ export STEAM_API_KEY=your-api-key-here
 ./gradlew frontendDev
 ```
 
-Then open http://localhost:3000
+Open http://localhost:3000
 
 ### Production Build
 
@@ -57,7 +52,7 @@ export STEAM_API_KEY=your-api-key-here
 java -jar build/libs/steambans-0.0.1-SNAPSHOT.jar
 ```
 
-Then open http://localhost:8080
+Open http://localhost:8080
 
 ## Documentation
 
@@ -73,40 +68,28 @@ Then open http://localhost:8080
 
 ## Running with Docker (Jib)
 
-Build and run the container image locally:
-
 ```bash
-# Build to Docker daemon
+# Build and run locally
 ./gradlew jibDockerBuild
-
-# Run the container
 docker run -p 8080:8080 -e STEAM_API_KEY=your-api-key-here steambans:latest
-```
 
-Build and push to a registry:
-
-```bash
-# Configure your registry in build.gradle.kts first, then:
+# Build and push to registry (configure registry in build.gradle.kts first)
 ./gradlew jib
 ```
 
 ## Configuration
 
-The application uses the `STEAM_API_KEY` environment variable. Make sure to set it before running.
+Set `STEAM_API_KEY` environment variable before running (get from https://steamcommunity.com/dev/apikey).
 
-**Development**: Uses `dev` profile (Vite dev server on port 3000)
-**Production**: Uses `prod` profile (serves bundled assets from port 8080)
+**Profiles**:
+- `mock` - Testing without API key
+- `dev` - Development with Vite dev server (port 3000)
+- `prod` - Production, serves bundled assets (port 8080)
 
-### Cache Management
-
-The frontend uses browser localStorage for caching friend data with a 24-hour TTL. The cache has automatic versioning:
-
-- **For developers**: When modifying the cache schema or usage in `src/frontend/utils/cache.ts`, increment the `CACHE_VERSION` constant
-- The version check runs automatically on page load and clears incompatible cache data
-- Users can manually clear the cache via the menu in the top-right corner
+**Cache**: Frontend uses localStorage for 24-hour caching of friend data. Clear via menu or increment `CACHE_VERSION` in `src/frontend/utils/cache.ts` when changing schema.
 
 ## API Endpoints
 
-- `GET /` - Main web interface
-- `GET /steamapi/**` - Proxy endpoint for Steam API calls (automatically includes your API key)
+- `GET /` - Web interface
+- `GET /steamapi/**` - Proxied Steam API calls (API key added automatically)
 

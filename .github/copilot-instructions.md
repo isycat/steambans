@@ -2,152 +2,125 @@
 
 ## Project Overview
 
-This is a Spring Boot application built with Kotlin that checks Steam accounts for VAC bans and analyzes their friends lists. The application provides a web interface for checking Steam profiles and viewing ban statistics.
+Spring Boot application (Kotlin) that checks Steam accounts for VAC bans and analyzes friends lists.
 
 ## Technology Stack
 
-- **Language**: Kotlin 2.0.0
-- **Framework**: Spring Boot 3.2.1
-- **Build Tool**: Gradle 8.5+ with Kotlin DSL
-- **Java Version**: 17
-- **Container**: Jib for Docker image builds
-- **Frontend**: TypeScript with React, Tailwind CSS
+- **Backend**: Kotlin 2.0.0 + Spring Boot 3.2.1
+- **Frontend**: TypeScript + React 18 + Vite
+- **Build**: Gradle 8.5+ (Kotlin DSL, manages Node.js/npm)
+- **Styling**: Tailwind CSS
+- **Container**: Jib for Docker
+- **Java**: 17
 
 ## Project Structure
 
 ```
 src/
+├── frontend/                           # TypeScript/React frontend
+│   ├── components/                     # React components
+│   ├── types/steam.ts                  # TypeScript type definitions
+│   ├── utils/                          # Utility functions (API, cache, parser)
+│   ├── App.tsx                         # Main app component
+│   └── main.tsx                        # Entry point
 ├── main/
 │   ├── kotlin/com/isycat/steambans/
-│   │   ├── SteambansApplication.kt - Main application entry point
-│   │   ├── config/
-│   │   │   └── WebConfig.kt - Spring Web MVC configuration
-│   │   └── controller/
-│   │       ├── IndexController.kt - Handles SPA routing
-│   │       └── SteamApiProxyController.kt - Proxies Steam API requests
+│   │   ├── SteambansApplication.kt    # Main entry point
+│   │   ├── config/                     # Spring configuration
+│   │   └── controller/                 # Controllers (Index, SteamApiProxy, Mock)
 │   └── resources/
-│       ├── static-content/
-│       │   └── favicon etc.
-│       └── application.properties - Spring configuration
-└── test/
-    └── kotlin/com/isycat/steambans/
-        └── SteambansApplicationTests.kt - Integration tests
+│       ├── static-content/             # Static assets (favicons)
+│       └── application.properties      # Spring configuration
+└── test/kotlin/                        # Integration tests
 ```
 
 ## Coding Standards
 
-### Kotlin Guidelines
-
-- Use idiomatic Kotlin conventions (data classes, extension functions, when expressions)
-- Prefer immutability: use `val` over `var` where possible
-- Use null-safety features (`?.`, `?:`, `!!` sparingly)
-- Follow Kotlin naming conventions: camelCase for functions/properties, PascalCase for classes
-- Use meaningful variable and function names
-- JSR305 strict mode is enabled for null-safety checks
-
-### Spring Boot Practices
-
-- Use constructor-based dependency injection
-- Leverage Spring annotations: `@RestController`, `@Controller`, `@Service`, etc.
-- Use `@Value` or `@ConfigurationProperties` for external configuration
-- Follow REST conventions for API endpoints
-- Use proper HTTP status codes and error handling
+### Kotlin
+- Idiomatic Kotlin: data classes, extension functions, when expressions
+- Prefer `val` over `var`
+- Use null-safety: `?.`, `?:`, avoid `!!`
+- Constructor-based dependency injection
+- JSR305 strict mode enabled
 
 ### Code Style
+- 4 spaces indentation (never 2, never tabs)
+- Lines under 120 characters
+- Prefer self-documenting code over comments
+- Trailing commas in Kotlin and TypeScript
+- No indentation on empty lines
 
-- Use 4 spaces for indentation wherever possible. Never 2, never tabs.
-- Keep lines under 120 characters where reasonable
-- Add meaningful comments for complex logic, but prefer self-documenting code
-- Use Kotlin documentation comments (KDoc) for public APIs
-- We like trailing commas in kotlin and js
-- We don't indent empty lines
-
-## Building and Testing
-
-### Build Commands
+## Building and Running
 
 ```bash
-# Build the project
-./gradlew build
-
-# Run tests only
+# Run tests
 ./gradlew test
 
-# Run the application locally (requires STEAM_API_KEY environment variable)
-export STEAM_API_KEY=your-api-key-here
+# Build project
+./gradlew build
+
+# Run with mock backend (no API key needed)
+SPRING_PROFILES_ACTIVE=mock ./gradlew bootRun
+
+# Run with real API key
+export STEAM_API_KEY=your-key-here
 ./gradlew bootRun
 
-# Build Docker image locally
+# Frontend dev server (separate terminal)
+./gradlew frontendDev
+
+# Docker image
 ./gradlew jibDockerBuild
+docker run -p 8080:8080 -e STEAM_API_KEY=key steambans:latest
 ```
-
-### Testing Guidelines
-
-- Write tests using JUnit 5 and Kotlin test
-- Use `@SpringBootTest` for integration tests
-- Mock external dependencies when appropriate
-- Test both success and error scenarios
-- Ensure all new features have corresponding tests
 
 ## Configuration
 
-- **Required Environment Variable**: `STEAM_API_KEY` - Steam Web API key for accessing Steam API
-- The application runs on port 8080 by default
-- Spring profiles: `prod` profile used in container deployments
+- **STEAM_API_KEY** - Required environment variable (get from https://steamcommunity.com/dev/apikey)
+- **Port 8080** - Backend/production
+- **Port 3000** - Frontend dev server
+- **Profiles**: `mock` (testing), `dev` (development), `prod` (production)
 
-## Key Features and Areas
+## Key Components
 
-### Steam API Proxy (`SteamApiProxyController`)
-- Proxies requests to Steam API, automatically adding the API key
-- Handles rate limiting and error responses from Steam API
-- Base endpoint: `/steamapi/**`
+### Controllers
+- **IndexController** - SPA routing, forwards to index.html
+- **SteamApiProxyController** - Proxies Steam API, adds API key automatically (active when not using mock)
+- **MockSteamApiController** - Mock Steam API for testing (active with `mock` or `test` profile)
 
-### SPA Routing (`IndexController`)
-- Forwards all non-static paths to `index.html` for client-side routing
-- Supports deep linking to Steam profiles
-- Sets appropriate cache headers
+### Frontend
+- **TypeScript/React** - Component-based UI with type safety
+- **Vite** - Dev server with HMR on port 3000
+- **Cache** (`cache.ts`) - 24-hour TTL, 5000 entries max, auto-versioning
+  - **IMPORTANT**: Increment `CACHE_VERSION` when changing cache schema
 
-### Frontend (`index.html`)
-- Vanilla JavaScript application using Tailwind CSS for styling
-- Dark/light theme support with localStorage persistence
-- Handles Steam ID parsing from various input formats (URL, vanity name, Steam ID)
-- Displays VAC ban information and friend analysis
+### API Endpoints
+- `GET /` - Main web interface  
+- `GET /steamapi/**` - Proxied Steam API calls
 
-### Frontend Caching (`cache.ts`)
-- Client-side caching with 24-hour TTL for friend data
-- Automatic cache versioning to prevent compatibility issues
-- **IMPORTANT**: When modifying cache schema or usage, increment `CACHE_VERSION` in `src/frontend/utils/cache.ts`
-- The version check runs automatically on module load and clears incompatible cache data
-- Maximum 5000 entries with LRU eviction (10% when full)
+## Development Workflow
 
-## Common Development Tasks
+### Quick Start
+1. **IntelliJ IDEA**: See [INTELLIJ_SETUP.md](../docs/INTELLIJ_SETUP.md) for one-click setup
+2. **Command Line**: Run `./gradlew bootRun` (backend) and `./gradlew frontendDev` (frontend) in separate terminals
+3. **Testing**: Use `SPRING_PROFILES_ACTIVE=mock ./gradlew bootRun` to test without API key
 
-### Adding a New API Endpoint
-1. Create or modify a controller in `src/main/kotlin/com/isycat/steambans/controller/`
-2. Add appropriate Spring annotations (`@GetMapping`, `@PostMapping`, etc.)
-3. Implement error handling and validation
-4. Add integration tests in `src/test/kotlin/`
+### Adding Features
+- **API Endpoint**: Create controller in `src/main/kotlin/com/isycat/steambans/controller/`, add tests
+- **UI Changes**: Edit React components in `src/frontend/components/`
+- **Dependencies**: Update `build.gradle.kts`, run `./gradlew build`
 
-### Updating Dependencies
-1. Modify `build.gradle.kts`
-2. Run `./gradlew build` to ensure compatibility
-3. Update documentation if the change affects developers
+## Documentation
 
-### Modifying the UI
-- Edit `src/frontend/index.html`
-- The application uses Tailwind CSS via CDN
-- Follow existing dark mode class patterns (`dark:bg-gray-900`, etc.)
+- **[README.md](../README.md)** - Quick start and overview
+- **[MOCK_BACKEND.md](../docs/MOCK_BACKEND.md)** - Testing without API key
+- **[FRONTEND_DEV.md](../docs/FRONTEND_DEV.md)** - Frontend architecture
+- **[INTELLIJ_SETUP.md](../docs/INTELLIJ_SETUP.md)** - IDE setup
 
-## Security Considerations
-
-- Never commit the `STEAM_API_KEY` to the repository
-- The API key is injected via environment variable
-- Validate and sanitize all user inputs
-- Use Spring Security best practices for any authentication features
 
 ## External References
 
-- [Steam Web API Documentation](https://steamcommunity.com/dev)
-- [Spring Boot Documentation](https://spring.io/projects/spring-boot)
-- [Kotlin Documentation](https://kotlinlang.org/docs/home.html)
-- [Tailwind CSS Documentation](https://tailwindcss.com/docs)
+- [Steam Web API](https://steamcommunity.com/dev)
+- [Spring Boot](https://spring.io/projects/spring-boot)
+- [Kotlin](https://kotlinlang.org/docs/home.html)
+
