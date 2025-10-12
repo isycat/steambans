@@ -10,10 +10,9 @@ import java.util.concurrent.TimeUnit
 class WebConfig : WebMvcConfigurer {
 
     override fun addResourceHandlers(registry: ResourceHandlerRegistry) {
-        // Allow caching of index.html but require revalidation with server
-        // This enables efficient caching while ensuring cache is invalidated on changes
+        // Prevent caching of index.html to ensure users always get the latest version
         registry.addResourceHandler("/index.html")
             .addResourceLocations("classpath:/static/")
-            .setCacheControl(CacheControl.maxAge(0, TimeUnit.SECONDS).mustRevalidate())
+            .setCacheControl(CacheControl.noStore())
     }
 }

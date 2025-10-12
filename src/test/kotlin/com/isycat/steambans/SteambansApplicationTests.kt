@@ -97,4 +97,33 @@ class SteambansApplicationTests {
         // Should have 5 mock friends
         assertTrue(response.body?.contains("76561197960265729") ?: false)
     }
+
+    @Test
+    fun indexHtmlIsNotCached() {
+        val response = restTemplate.getForEntity("/index.html", String::class.java)
+        assertTrue(response.statusCode.is2xxSuccessful)
+        val cacheControl = response.headers.cacheControl ?: ""
+        // WebConfig sets no-store for direct index.html access
+        assertTrue(cacheControl.contains("no-store"), "Cache-Control header should contain 'no-store', but was: '$cacheControl'")
+    }
+
+    @Test
+    fun forwardedPathsAreNotCached() {
+        val response = restTemplate.getForEntity("/", String::class.java)
+        assertTrue(response.statusCode.is2xxSuccessful)
+        val cacheControl = response.headers.cacheControl ?: ""
+        // IndexController sets no-cache, no-store, must-revalidate for forwarded paths
+        assertTrue(cacheControl.contains("no-cache") || cacheControl.contains("no-store"), 
+            "Cache-Control header should prevent caching, but was: '$cacheControl'")
+    }
+
+    @Test
+    fun deepLinksAreNotCached() {
+        val response = restTemplate.getForEntity("/gabelogannewell", String::class.java)
+        assertTrue(response.statusCode.is2xxSuccessful)
+        val cacheControl = response.headers.cacheControl ?: ""
+        // IndexController sets no-cache, no-store, must-revalidate for forwarded paths
+        assertTrue(cacheControl.contains("no-cache") || cacheControl.contains("no-store"),
+            "Cache-Control header should prevent caching, but was: '$cacheControl'")
+    }
 }
