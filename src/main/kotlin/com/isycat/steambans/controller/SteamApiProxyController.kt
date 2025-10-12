@@ -12,6 +12,7 @@ import org.springframework.web.util.UriComponentsBuilder
 
 @RestController
 @RequestMapping("/steamapi")
+@org.springframework.context.annotation.Profile("!test & !mock")
 class SteamApiProxyController(
     @Value("\${steam.api.key}") private val steamApiKey: String
 ) {

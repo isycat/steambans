@@ -6,7 +6,7 @@ import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer
 
 @Configuration
-@Profile("prod")
+@Profile("prod", "test")
 class ProductionWebConfig : WebMvcConfigurer {
     override fun addResourceHandlers(registry: ResourceHandlerRegistry) {
         // Serve built frontend assets from dist directory
@@ -18,7 +18,7 @@ class ProductionWebConfig : WebMvcConfigurer {
 }
 
 @Configuration
-@Profile("!prod")
+@Profile("!prod & !test")
 class DevelopmentWebConfig : WebMvcConfigurer {
     override fun addResourceHandlers(registry: ResourceHandlerRegistry) {
         // In dev mode, Vite dev server handles the frontend

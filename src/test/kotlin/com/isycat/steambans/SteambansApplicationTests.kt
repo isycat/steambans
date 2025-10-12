@@ -8,7 +8,8 @@ import org.springframework.test.context.TestPropertySource
 import kotlin.test.assertTrue
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-@TestPropertySource(properties = ["steam.api.key=test-key", "spring.profiles.active=prod"])
+@TestPropertySource(properties = ["steam.api.key=test-key"])
+@org.springframework.test.context.ActiveProfiles("test")
 class SteambansApplicationTests {
 
     @Autowired
@@ -50,5 +51,50 @@ class SteambansApplicationTests {
         assertTrue(response.statusCode.is2xxSuccessful)
         assertTrue(response.body?.contains("favicon.svg") ?: false)
         assertTrue(response.body?.contains("favicon.ico") ?: false)
+    }
+
+    @Test
+    fun mockSteamApiResolveVanityUrl() {
+        val response = restTemplate.getForEntity(
+            "/steamapi/ISteamUser/ResolveVanityURL/v0001/?vanityurl=gabelogannewell",
+            String::class.java
+        )
+        assertTrue(response.statusCode.is2xxSuccessful)
+        assertTrue(response.body?.contains("76561197960287930") ?: false)
+        assertTrue(response.body?.contains("\"success\": 1") ?: false)
+    }
+
+    @Test
+    fun mockSteamApiGetPlayerSummary() {
+        val response = restTemplate.getForEntity(
+            "/steamapi/ISteamUser/GetPlayerSummaries/v0002/?steamids=76561197960287930",
+            String::class.java
+        )
+        assertTrue(response.statusCode.is2xxSuccessful)
+        assertTrue(response.body?.contains("Gabe Newell") ?: false)
+        assertTrue(response.body?.contains("76561197960287930") ?: false)
+    }
+
+    @Test
+    fun mockSteamApiGetPlayerBans() {
+        val response = restTemplate.getForEntity(
+            "/steamapi/ISteamUser/GetPlayerBans/v1/?steamids=76561197960287930",
+            String::class.java
+        )
+        assertTrue(response.statusCode.is2xxSuccessful)
+        assertTrue(response.body?.contains("76561197960287930") ?: false)
+        assertTrue(response.body?.contains("VACBanned") ?: false)
+    }
+
+    @Test
+    fun mockSteamApiGetFriendsList() {
+        val response = restTemplate.getForEntity(
+            "/steamapi/ISteamUser/GetFriendList/v0001/?steamid=76561197960287930&relationship=friend",
+            String::class.java
+        )
+        assertTrue(response.statusCode.is2xxSuccessful)
+        assertTrue(response.body?.contains("friendslist") ?: false)
+        // Should have 5 mock friends
+        assertTrue(response.body?.contains("76561197960265729") ?: false)
     }
 }
