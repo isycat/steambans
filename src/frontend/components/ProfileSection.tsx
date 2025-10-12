@@ -11,11 +11,11 @@ interface ProfileSectionProps {
 
 function ProfileSection({summary, friends, isLoading}: ProfileSectionProps) {
     const generateTextSummary = (summary: ProfileSummary): string => {
-        let text = `${summary.id64} summary:`;
+        let text: string = `${summary.id64} summary:`;
 
         // Ban status
         if (summary.vacBanned || summary.gameBans > 0) {
-            const banParts = [];
+            const banParts: string[] = [];
             if (summary.vacBanned && summary.vacBans > 0) {
                 banParts.push(`${summary.vacBans} VAC ban${summary.vacBans !== 1 ? 's' : ''}`);
             } else if (summary.vacBanned) {
@@ -31,10 +31,10 @@ function ProfileSection({summary, friends, isLoading}: ProfileSectionProps) {
 
         // Account age
         if (summary.timeCreated) {
-            const date = new Date(summary.timeCreated * 1000);
-            const now = new Date();
-            const years = Math.floor((now.getTime() - date.getTime()) / (365.25 * 24 * 60 * 60 * 1000));
-            const formattedDate = date.toLocaleDateString('en-US', {year: 'numeric', month: 'short', day: 'numeric'});
+            const date: Date = new Date(summary.timeCreated * 1000);
+            const now: Date = new Date();
+            const years: number = Math.floor((now.getTime() - date.getTime()) / (365.25 * 24 * 60 * 60 * 1000));
+            const formattedDate: string = date.toLocaleDateString('en-US', {year: 'numeric', month: 'short', day: 'numeric'});
             text += `, created ${formattedDate} (${years} year${years !== 1 ? 's' : ''}) ago`;
         }
 
