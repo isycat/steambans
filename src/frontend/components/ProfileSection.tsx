@@ -228,7 +228,7 @@ function ProfileSection({summary, friends, isLoading}: ProfileSectionProps) {
                     {summary && (
                         <div className="mt-6 pt-6 border-gray-200 dark:border-gray-700">
                             <div className="flex items-center justify-between mb-4">
-                                <h2 className="text-2xl font-semibold">Friends List</h2>
+                                <h2 className="text-xl font-semibold">Friends List</h2>
                                 {friends.length > 0 && (
                                     <div className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
                                         <span>{friends.length} friends listed</span>
