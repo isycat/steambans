@@ -154,12 +154,12 @@ function SearchForm({status, onStatusChange, onProfileLoad, onFriendsLoad, onLoa
     const handleKeyDown = (e: React.KeyboardEvent) => {
         if (e.key === 'Enter') {
             handleCheck();
+            (e.target as HTMLElement).blur();
         }
     };
-
     return (
         <section
-            className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm ring-1 ring-slate-200 dark:ring-slate-700 p-4 sm:p-6 space-y-4">
+            className="text-gray-800 dark:bg-gray-900 bg-white dark:text-gray-100 rounded-2xl shadow-sm ring-1 ring-gray-200 dark:ring-gray-700 p-4 sm:p-6 space-y-2 sm:space-y-2">
             <div>
                 <label className="block">
                     <span className="text-sm font-medium mb-1 block">Steam Profile (name, URL, or ID)</span>
@@ -171,7 +171,7 @@ function SearchForm({status, onStatusChange, onProfileLoad, onFriendsLoad, onLoa
                             onChange={(e) => setInput(e.target.value)}
                             onKeyDown={handleKeyDown}
                             placeholder="e.g. gabelogannewell, https://steamcommunity.com/id/yourname, 76561198000000000, [U:1:123456], STEAM_1:1:123456"
-                            className="flex-1 px-3 h-10 rounded-xl border text-slate-900 placeholder-slate-500 bg-white border-slate-300 focus:border-slate-400 focus:ring focus:ring-slate-200/60 dark:border-slate-600 dark:text-slate-100 dark:placeholder-slate-400 dark:bg-slate-900 dark:focus:border-slate-500 dark:focus:ring-slate-700/60"
+                            className="flex-1 px-3 h-10 rounded-xl border placeholder-gray-500 border-gray-300 focus:border-gray-400 focus:ring focus:ring-gray-200/60 dark:border-gray-600 dark:placeholder-gray-400 dark:focus:border-gray-500 dark:focus:ring-gray-700/60 bg-gray-100 text-gray-900 dark:bg-gray-950 dark:text-gray-50"
                         />
                         <button
                             onClick={handleCheck}
@@ -184,7 +184,7 @@ function SearchForm({status, onStatusChange, onProfileLoad, onFriendsLoad, onLoa
                 </label>
             </div>
 
-            <div className="text-sm text-slate-700 dark:text-slate-300">
+            <div className="text-sm text-gray-700 dark:text-gray-300">
         <span
             className={status.kind === 'error' ? 'text-rose-700 dark:text-rose-400' : status.kind === 'warn' ? 'text-amber-700 dark:text-amber-400' : ''}>
           {status.message}

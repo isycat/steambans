@@ -120,13 +120,13 @@ function ProfileSection({summary, friends, isLoading}: ProfileSectionProps) {
 
     return (
         <section
-            className="mt-6 bg-white dark:bg-slate-800 rounded-2xl shadow-sm ring-1 ring-slate-200 dark:ring-slate-700 p-4 sm:p-6">
+            className="mt-6 p-4 sm:p-6 pb-0 sm:pb-0 overflow-hidden text-gray-800 dark:bg-gray-900 bg-white dark:text-gray-100 rounded-2xl shadow-sm ring-1 ring-gray-200 dark:ring-gray-700">
             <div className="flex items-center justify-between gap-2">
                 <a
                     href={summary?.profileUrl || '#'}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="friend-name text-lg font-semibold truncate hover:underline"
+                    className="friend-name text-2xl font-semibold truncate hover:underline"
                 >
                     {summary?.persona || 'Account Summary'}
                 </a>
@@ -137,7 +137,7 @@ function ProfileSection({summary, friends, isLoading}: ProfileSectionProps) {
                             target="_blank"
                             rel="noopener noreferrer"
                             title="Steam"
-                            className="inline-flex items-center justify-center w-6 h-6 rounded hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
+                            className="inline-flex items-center justify-center w-6 h-6 rounded hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
                         >
                             <img
                                 src="https://steamcommunity.com/favicon.ico"
@@ -151,7 +151,7 @@ function ProfileSection({summary, friends, isLoading}: ProfileSectionProps) {
                             target="_blank"
                             rel="noopener noreferrer"
                             title="Faceit"
-                            className="inline-flex items-center justify-center w-6 h-6 rounded hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
+                            className="inline-flex items-center justify-center w-6 h-6 rounded hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
                         >
                             <img
                                 src="https://www.faceit.com/favicon.ico"
@@ -165,7 +165,7 @@ function ProfileSection({summary, friends, isLoading}: ProfileSectionProps) {
                             target="_blank"
                             rel="noopener noreferrer"
                             title="CSStats.gg"
-                            className="inline-flex items-center justify-center w-6 h-6 rounded hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
+                            className="inline-flex items-center justify-center w-6 h-6 rounded hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
                         >
                             <img
                                 src="https://csstats.gg/favicon.ico"
@@ -179,7 +179,7 @@ function ProfileSection({summary, friends, isLoading}: ProfileSectionProps) {
                             target="_blank"
                             rel="noopener noreferrer"
                             title="Leetify"
-                            className="inline-flex items-center justify-center w-6 h-6 rounded hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
+                            className="inline-flex items-center justify-center w-6 h-6 rounded hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
                         >
                             <img
                                 src="https://leetify.com/favicon.ico"
@@ -201,11 +201,11 @@ function ProfileSection({summary, friends, isLoading}: ProfileSectionProps) {
                     <div className="relative">
                         <dl className="grid grid-cols-2 gap-3 text-sm mt-3">
                             <div>
-                                <dt className="text-slate-500 dark:text-slate-400">Ban Status</dt>
+                                <dt className="text-gray-500 dark:text-gray-400">Ban Status</dt>
                                 <dd>{summary ? formatBanStatus(summary) : '—'}</dd>
                             </div>
                             <div>
-                                <dt className="text-slate-500 dark:text-slate-400">Account Age</dt>
+                                <dt className="text-gray-500 dark:text-gray-400">Account Age</dt>
                                 <dd>{summary ? formatAccountAge(summary.timeCreated) : '—'}</dd>
                             </div>
                         </dl>
@@ -214,7 +214,7 @@ function ProfileSection({summary, friends, isLoading}: ProfileSectionProps) {
                                 type="button"
                                 onClick={copyToClipboard}
                                 title="Copy text summary to clipboard"
-                                className="absolute bottom-0 right-0 w-8 h-8 inline-flex items-center justify-center rounded border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-300 dark:hover:bg-slate-600 transition-colors"
+                                className="absolute bottom-0 right-0 w-8 h-8 inline-flex items-center justify-center rounded border border-gray-300 bg-white text-gray-700 hover:bg-gray-100 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600 transition-colors"
                             >
                                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2"
@@ -226,11 +226,11 @@ function ProfileSection({summary, friends, isLoading}: ProfileSectionProps) {
 
                     {/* Friends List Section */}
                     {summary && (
-                        <div className="mt-6 pt-6 border-t border-slate-200 dark:border-slate-700">
+                        <div className="mt-6 pt-6 border-gray-200 dark:border-gray-700">
                             <div className="flex items-center justify-between mb-4">
-                                <h2 className="text-lg font-semibold">Friends List</h2>
+                                <h2 className="text-2xl font-semibold">Friends List</h2>
                                 {friends.length > 0 && (
-                                    <div className="flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400">
+                                    <div className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
                                         <span>{friends.length} friends listed</span>
                                         {vacCount > 0 && (
                                             <span className="badge bg-rose-100 text-rose-700 ring-1 ring-rose-200">
@@ -245,47 +245,50 @@ function ProfileSection({summary, friends, isLoading}: ProfileSectionProps) {
                                     </div>
                                 )}
                             </div>
-
                             {friends.length > 0 ? (
-                                <ul className="divide-y divide-slate-100 dark:divide-slate-700 -mx-4 sm:-mx-6">
+                                <ul className="border-t border-gray-100 dark:border-gray-700 divide-y divide-gray-100 dark:divide-gray-700 -mx-4 sm:-mx-6">
                                     {sortedFriends.map((friend) => (
-                                        <li key={friend.player.steamid}
-                                            className="px-4 sm:px-6 py-4 flex items-center justify-between gap-4">
-                                            <div className="min-w-0">
-                                                <a
-                                                    href={`/${friend.player.steamid}`}
-                                                    className="friend-name block font-medium truncate hover:underline"
-                                                >
-                                                    {friend.player.personaname}
-                                                </a>
-                                                <a
-                                                    href={`https://steamcommunity.com/profiles/${friend.player.steamid}`}
-                                                    target="_blank"
-                                                    rel="noopener noreferrer"
-                                                    className="friend-id text-xs text-slate-500 dark:text-slate-400 mt-0.5 hover:underline"
-                                                >
-                                                    {friend.player.steamid}
-                                                </a>
-                                            </div>
-                                            <div className="flex items-center gap-2 shrink-0">
-                                                {friend.bans.VACBanned && (
+                                        <li key={friend.player.steamid}>
+                                            <a
+                                                href={`/${friend.player.steamid}`}
+                                                className="hover:bg-gray-50 dark:hover:bg-gray-800 bg-white dark:bg-gray-950/25 px-4 sm:px-6 py-4 flex items-center justify-between gap-4 block"
+                                            >
+                                                <div className="min-w-0">
                                                     <span
-                                                        className="badge vac-badge bg-rose-100 text-rose-700 ring-1 ring-rose-200">VAC</span>
-                                                )}
-                                                {friend.bans.NumberOfGameBans > 0 && (
-                                                    <span
-                                                        className="badge game-badge bg-amber-100 text-amber-700 ring-1 ring-amber-200"
-                                                        title="Game ban present"
+                                                        className="friend-name block font-medium truncate hover:underline pointer-events-none"
                                                     >
-                                                        Game Ban
+                                                        {friend.player.personaname}
                                                     </span>
-                                                )}
-                                            </div>
+                                                    <a
+                                                        href={`https://steamcommunity.com/profiles/${friend.player.steamid}`}
+                                                        target="_blank"
+                                                        rel="noopener noreferrer"
+                                                        className="friend-id text-xs text-gray-500 dark:text-gray-400 mt-0.5 hover:underline pointer-events-auto"
+                                                        onClick={(e) => e.stopPropagation()}
+                                                    >
+                                                        {friend.player.steamid}
+                                                    </a>
+                                                </div>
+                                                <div className="flex items-center gap-2 shrink-0">
+                                                    {friend.bans.VACBanned && (
+                                                        <span
+                                                            className="badge vac-badge bg-rose-100 text-rose-700 ring-1 ring-rose-200">VAC</span>
+                                                    )}
+                                                    {friend.bans.NumberOfGameBans > 0 && (
+                                                        <span
+                                                            className="badge game-badge bg-amber-100 text-amber-700 ring-1 ring-amber-200"
+                                                            title="Game ban present"
+                                                        >
+                                                            Game Ban
+                                                        </span>
+                                                    )}
+                                                </div>
+                                            </a>
                                         </li>
                                     ))}
                                 </ul>
                             ) : (
-                                <div className="py-8 text-center text-slate-500 dark:text-slate-400">
+                                <div className="py-8 text-center text-gray-500 dark:text-gray-400">
                                     No friends data loaded
                                 </div>
                             )}
