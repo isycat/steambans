@@ -1,5 +1,5 @@
 import {useState, useEffect, useRef} from 'react';
-import type {ProfileSummary, FriendData, Friend} from '../types/steam';
+import type {ProfileSummary, FriendData, Friend, SteamPlayer, BanInfo} from '../types/steam';
 import {parseSteamInput, convertToSteamId64} from '../utils/steamParser';
 import {
     resolveVanityUrl,
@@ -116,11 +116,31 @@ function SearchForm({status, onStatusChange, onProfileLoad, onFriendsLoad, onLoa
                     for (const id of missing) {
                         const player = playerMap.get(id);
                         const bans = bansMap.get(id);
-                        if (player && bans) {
-                            const friendData: FriendData = {player, bans};
-                            friendsData.push(friendData);
-                            setCachedFriend(id, friendData);
-                        }
+                        
+                        // Create friend data even if player or bans are missing
+                        // Use placeholder data for unknown friends
+                        const friendPlayer: SteamPlayer = player || {
+                            steamid: id,
+                            personaname: 'Unknown',
+                            profileurl: `https://steamcommunity.com/profiles/${id}`,
+                            avatar: '',
+                            avatarmedium: '',
+                            avatarfull: '',
+                        };
+                        
+                        const friendBans: BanInfo = bans || {
+                            SteamId: id,
+                            CommunityBanned: false,
+                            VACBanned: false,
+                            NumberOfVACBans: 0,
+                            DaysSinceLastBan: 0,
+                            NumberOfGameBans: 0,
+                            EconomyBan: 'none',
+                        };
+                        
+                        const friendData: FriendData = {player: friendPlayer, bans: friendBans};
+                        friendsData.push(friendData);
+                        setCachedFriend(id, friendData);
                     }
                 }
 
