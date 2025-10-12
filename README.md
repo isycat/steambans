@@ -20,6 +20,18 @@ Steam VAC & Friends Checker - A Spring Boot application that checks Steam accoun
 
 ## Quick Start
 
+### Testing (No API Key Required)
+
+Run the application with the mock backend for testing:
+
+```bash
+SPRING_PROFILES_ACTIVE=mock ./gradlew bootRun
+```
+
+Then visit http://localhost:8080/gabelogannewell to see the test profile with friends.
+
+See [Mock Backend Documentation](docs/MOCK_BACKEND.md) for details.
+
 ### Development (with IntelliJ IDEA)
 
 See [INTELLIJ_SETUP.md](docs/INTELLIJ_SETUP.md) for one-click development setup.
@@ -49,6 +61,7 @@ Then open http://localhost:8080
 
 ## Documentation
 
+- **[Mock Backend Guide](docs/MOCK_BACKEND.md)** - Testing without Steam API key
 - **[Frontend Development Guide](docs/FRONTEND_DEV.md)** - TypeScript/React architecture and development workflow
 - **[IntelliJ Setup Guide](docs/INTELLIJ_SETUP.md)** - One-click compound run configuration
 
