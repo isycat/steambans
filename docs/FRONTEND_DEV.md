@@ -121,3 +121,27 @@ src/
 - Changes to backend code require a backend restart
 - Clear browser cache if you see stale data
 - Use browser DevTools for debugging React components
+
+## Cache Management
+
+The application uses localStorage for caching friend data to reduce API calls:
+
+- **Cache TTL**: 24 hours
+- **Cache Size**: Maximum 5000 entries with LRU eviction
+- **Versioning**: Automatic cache clearing when schema changes
+
+### For Developers
+
+When modifying cache schema or usage in `src/frontend/utils/cache.ts`:
+
+1. Increment the `CACHE_VERSION` constant (e.g., from `1` to `2`)
+2. Add a comment explaining what changed
+3. The version check runs on module load and automatically clears incompatible caches
+
+**Example:**
+```typescript
+// CACHE_VERSION: Increment this whenever the cache schema or usage changes.
+// Version 1: Initial implementation
+// Version 2: Added new field to CacheEntry
+const CACHE_VERSION = 2;
+```

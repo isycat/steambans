@@ -1,5 +1,10 @@
 import type {FriendData} from '../types/steam';
 
+// CACHE_VERSION: Increment this whenever the cache schema or usage changes.
+// This will automatically clear the cache for all users to prevent compatibility issues.
+// Current version: 1 (initial implementation)
+const CACHE_VERSION = 1;
+const CACHE_VERSION_KEY = 'steamcache_version';
 const CACHE_KEY_PREFIX = 'steamcache_friend_';
 const CACHE_INDEX_KEY = 'steamcache_index';
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
@@ -14,6 +19,25 @@ interface CacheIndexEntry {
     id: string;
     timestamp: number;
 }
+
+// Check cache version and clear if it doesn't match
+function checkCacheVersion(): void {
+    try {
+        const storedVersion = localStorage.getItem(CACHE_VERSION_KEY);
+        const currentVersion = String(CACHE_VERSION);
+        
+        if (storedVersion !== currentVersion) {
+            console.log(`Cache version mismatch (stored: ${storedVersion}, current: ${currentVersion}). Clearing cache.`);
+            clearCache();
+            localStorage.setItem(CACHE_VERSION_KEY, currentVersion);
+        }
+    } catch (e) {
+        console.warn('Failed to check cache version:', e);
+    }
+}
+
+// Initialize cache version check on module load
+checkCacheVersion();
 
 function getCacheKey(steamId64: string): string {
     return CACHE_KEY_PREFIX + steamId64;
@@ -136,6 +160,8 @@ export function clearCache(): number {
             localStorage.removeItem(getCacheKey(entry.id));
         }
         localStorage.removeItem(CACHE_INDEX_KEY);
+        // Note: We don't remove CACHE_VERSION_KEY here because we want to preserve it
+        // The version is only cleared when the cache is being reset due to version mismatch
         return index.length;
     } catch (e) {
         console.warn('Failed to clear cache:', e);
