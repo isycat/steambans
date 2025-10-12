@@ -178,8 +178,7 @@ function SearchForm({status, onStatusChange, onProfileLoad, onFriendsLoad, onLoa
         }
     };
     return (
-        <section
-            className="text-gray-800 dark:bg-gray-900 bg-white dark:text-gray-100 rounded-2xl shadow-sm ring-1 ring-gray-200 dark:ring-gray-700 p-4 sm:p-6 space-y-2 sm:space-y-2">
+        <section className="card p-4 sm:p-6 space-y-2 sm:space-y-2">
             <div>
                 <label className="block">
                     <span className="text-sm font-medium mb-1 block">Steam Profile (name, URL, or ID)</span>
