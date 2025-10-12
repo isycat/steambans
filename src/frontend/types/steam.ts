@@ -1,27 +1,43 @@
+// Branded types for type safety
+export type SteamID64 = string & { readonly __brand: 'SteamID64' };
+export type SteamID32 = string & { readonly __brand: 'SteamID32' };
+export type VanityName = string & { readonly __brand: 'VanityName' };
+export type Days = number & { readonly __brand: 'Days' };
+export type UnixTimestamp = number & { readonly __brand: 'UnixTimestamp' };
+export type BanCount = number & { readonly __brand: 'BanCount' };
+
+// Type constructors
+export const SteamID64 = (value: string): SteamID64 => value as SteamID64;
+export const SteamID32 = (value: string): SteamID32 => value as SteamID32;
+export const VanityName = (value: string): VanityName => value as VanityName;
+export const Days = (value: number): Days => value as Days;
+export const UnixTimestamp = (value: number): UnixTimestamp => value as UnixTimestamp;
+export const BanCount = (value: number): BanCount => value as BanCount;
+
 export interface SteamPlayer {
-    steamid: string;
+    steamid: SteamID64;
     personaname: string;
     profileurl: string;
     avatar: string;
     avatarmedium: string;
     avatarfull: string;
-    timecreated?: number;
+    timecreated?: UnixTimestamp;
 }
 
 export interface BanInfo {
-    SteamId: string;
+    SteamId: SteamID64;
     CommunityBanned: boolean;
     VACBanned: boolean;
-    NumberOfVACBans: number;
-    DaysSinceLastBan: number;
-    NumberOfGameBans: number;
+    NumberOfVACBans: BanCount;
+    DaysSinceLastBan: Days;
+    NumberOfGameBans: BanCount;
     EconomyBan: string;
 }
 
 export interface Friend {
-    steamid: string;
+    steamid: SteamID64;
     relationship: string;
-    friend_since: number;
+    friend_since: UnixTimestamp;
 }
 
 export interface FriendData {
@@ -30,17 +46,17 @@ export interface FriendData {
 }
 
 export interface ProfileSummary {
-    id64: string;
+    id64: SteamID64;
     persona: string;
     profileUrl: string;
     vacBanned: boolean;
-    vacBans: number;
-    daysSinceLastBan: number;
-    gameBans: number;
-    timeCreated?: number;
+    vacBans: BanCount;
+    daysSinceLastBan: Days;
+    gameBans: BanCount;
+    timeCreated?: UnixTimestamp;
     friendCount: number;
-    friendVacCount: number;
-    friendGameCount: number;
+    friendVacCount: BanCount;
+    friendGameCount: BanCount;
 }
 
 export interface ParsedSteamInput {

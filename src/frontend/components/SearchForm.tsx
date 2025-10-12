@@ -1,5 +1,6 @@
 import {useState, useEffect, useRef} from 'react';
-import type {ProfileSummary, FriendData, Friend, SteamPlayer, BanInfo} from '../types/steam';
+import type {ProfileSummary, FriendData, Friend, SteamPlayer, BanInfo, SteamID64} from '../types/steam';
+import {VanityName as toVanityName, BanCount as toBanCount, Days as toDays} from '../types/steam';
 import {parseSteamInput, convertToSteamId64} from '../utils/steamParser';
 import {
     resolveVanityUrl,
@@ -20,17 +21,17 @@ interface SearchFormProps {
 }
 
 function SearchForm({status, onStatusChange, onProfileLoad, onFriendsLoad, onLoadingStart}: SearchFormProps) {
-    const [input, setInput] = useState('');
-    const [isChecking, setIsChecking] = useState(false);
-    const hasAutoChecked = useRef(false);
+    const [input, setInput] = useState<string>('');
+    const [isChecking, setIsChecking] = useState<boolean>(false);
+    const hasAutoChecked = useRef<boolean>(false);
 
     useEffect(() => {
         // Handle deep-linking on initial load
         if (!hasAutoChecked.current) {
-            const path = window.location.pathname;
-            const match = path.match(/^\/([^\/]+)$/);
+            const path: string = window.location.pathname;
+            const match: RegExpMatchArray | null = path.match(/^\/([^\/]+)$/);
             if (match && match[1]) {
-                const steamId = match[1];
+                const steamId: string = match[1];
                 // Only auto-fill and check if it looks like a valid Steam identifier
                 if (steamId && steamId !== '' && steamId !== 'index.html') {
                     setInput(steamId);
@@ -44,8 +45,8 @@ function SearchForm({status, onStatusChange, onProfileLoad, onFriendsLoad, onLoa
         }
     }, []);
 
-    const doCheck = async (inputValue?: string) => {
-        const valueToCheck = inputValue || input;
+    const doCheck = async (inputValue?: string): Promise<void> => {
+        const valueToCheck: string = inputValue || input;
         if (isChecking || !valueToCheck.trim()) return;
 
         try {
@@ -54,17 +55,17 @@ function SearchForm({status, onStatusChange, onProfileLoad, onFriendsLoad, onLoa
             onStatusChange({message: 'Parsing input...', kind: 'info'});
 
             const parsed = parseSteamInput(valueToCheck);
-            let steamId64: string;
+            let steamId64: SteamID64;
 
             if (parsed.type === 'vanity') {
                 onStatusChange({message: 'Resolving vanity name...', kind: 'info'});
-                steamId64 = await resolveVanityUrl(parsed.value);
+                steamId64 = await resolveVanityUrl(toVanityName(parsed.value));
             } else {
                 steamId64 = convertToSteamId64(parsed);
             }
 
             onStatusChange({message: 'Fetching profile...', kind: 'info'});
-            const [player, bans] = await Promise.all([
+            const [player, bans]: [SteamPlayer, BanInfo] = await Promise.all([
                 getPlayerSummary(steamId64),
                 getPlayerBans(steamId64),
             ]);
@@ -73,7 +74,7 @@ function SearchForm({status, onStatusChange, onProfileLoad, onFriendsLoad, onLoa
             let friendsList: Friend[];
             try {
                 friendsList = await getFriendsList(steamId64);
-            } catch (err) {
+            } catch (err: unknown) {
                 onStatusChange({message: (err as Error).message, kind: 'warn'});
                 friendsList = [];
             }
@@ -88,8 +89,8 @@ function SearchForm({status, onStatusChange, onProfileLoad, onFriendsLoad, onLoa
                 gameBans: bans.NumberOfGameBans,
                 timeCreated: player.timecreated,
                 friendCount: friendsList.length,
-                friendVacCount: 0,
-                friendGameCount: 0,
+                friendVacCount: toBanCount(0),
+                friendGameCount: toBanCount(0),
             };
 
             onProfileLoad(summary);
@@ -97,7 +98,7 @@ function SearchForm({status, onStatusChange, onProfileLoad, onFriendsLoad, onLoa
             if (friendsList.length > 0) {
                 onStatusChange({message: `Loading ${friendsList.length} friends...`, kind: 'info'});
 
-                const friendIds = friendsList.map((f) => f.steamid);
+                const friendIds: SteamID64[] = friendsList.map((f: Friend): SteamID64 => f.steamid);
                 const {cached, missing} = getCachedFriends(friendIds);
 
                 const friendsData: FriendData[] = Object.values(cached);
@@ -105,17 +106,17 @@ function SearchForm({status, onStatusChange, onProfileLoad, onFriendsLoad, onLoa
                 if (missing.length > 0) {
                     onStatusChange({message: `Fetching ${missing.length} friend details...`, kind: 'info'});
 
-                    const [players, bansList] = await Promise.all([
+                    const [players, bansList]: [SteamPlayer[], BanInfo[]] = await Promise.all([
                         getPlayersBatch(missing),
                         getBansBatch(missing),
                     ]);
 
-                    const playerMap = new Map(players.map((p) => [p.steamid, p]));
-                    const bansMap = new Map(bansList.map((b) => [b.SteamId, b]));
+                    const playerMap: Map<SteamID64, SteamPlayer> = new Map(players.map((p: SteamPlayer) => [p.steamid, p]));
+                    const bansMap: Map<SteamID64, BanInfo> = new Map(bansList.map((b: BanInfo) => [b.SteamId, b]));
 
                     for (const id of missing) {
-                        const player = playerMap.get(id);
-                        const bans = bansMap.get(id);
+                        const player: SteamPlayer | undefined = playerMap.get(id);
+                        const bans: BanInfo | undefined = bansMap.get(id);
                         
                         // Create friend data even if player or bans are missing
                         // Use placeholder data for unknown friends
@@ -132,9 +133,9 @@ function SearchForm({status, onStatusChange, onProfileLoad, onFriendsLoad, onLoa
                             SteamId: id,
                             CommunityBanned: false,
                             VACBanned: false,
-                            NumberOfVACBans: 0,
-                            DaysSinceLastBan: 0,
-                            NumberOfGameBans: 0,
+                            NumberOfVACBans: toBanCount(0),
+                            DaysSinceLastBan: toDays(0),
+                            NumberOfGameBans: toBanCount(0),
                             EconomyBan: 'none',
                         };
                         
@@ -144,11 +145,11 @@ function SearchForm({status, onStatusChange, onProfileLoad, onFriendsLoad, onLoa
                     }
                 }
 
-                const vacCount = friendsData.filter((f) => f.bans.VACBanned).length;
-                const gameCount = friendsData.filter((f) => f.bans.NumberOfGameBans > 0).length;
+                const vacCount: number = friendsData.filter((f: FriendData): boolean => f.bans.VACBanned).length;
+                const gameCount: number = friendsData.filter((f: FriendData): boolean => f.bans.NumberOfGameBans > 0).length;
 
-                summary.friendVacCount = vacCount;
-                summary.friendGameCount = gameCount;
+                summary.friendVacCount = toBanCount(vacCount);
+                summary.friendGameCount = toBanCount(gameCount);
                 onProfileLoad(summary);
                 onFriendsLoad(friendsData);
 
@@ -160,7 +161,7 @@ function SearchForm({status, onStatusChange, onProfileLoad, onFriendsLoad, onLoa
                 onFriendsLoad([]);
                 onStatusChange({message: 'Done.', kind: 'info'});
             }
-        } catch (err) {
+        } catch (err: unknown) {
             onStatusChange({message: (err as Error).message, kind: 'error'});
         } finally {
             setIsChecking(false);
@@ -178,8 +179,7 @@ function SearchForm({status, onStatusChange, onProfileLoad, onFriendsLoad, onLoa
         }
     };
     return (
-        <section
-            className="text-gray-800 dark:bg-gray-900 bg-white dark:text-gray-100 rounded-2xl shadow-sm ring-1 ring-gray-200 dark:ring-gray-700 p-4 sm:p-6 space-y-2 sm:space-y-2">
+        <section className="card p-4 sm:p-6 space-y-2 sm:space-y-2">
             <div>
                 <label className="block">
                     <span className="text-sm font-medium mb-1 block">Steam Profile (name, URL, or ID)</span>
@@ -191,12 +191,12 @@ function SearchForm({status, onStatusChange, onProfileLoad, onFriendsLoad, onLoa
                             onChange={(e) => setInput(e.target.value)}
                             onKeyDown={handleKeyDown}
                             placeholder="e.g. gabelogannewell, https://steamcommunity.com/id/yourname, 76561198000000000, [U:1:123456], STEAM_1:1:123456"
-                            className="flex-1 px-3 h-10 rounded-xl border placeholder-gray-500 border-gray-300 focus:border-gray-400 focus:ring focus:ring-gray-200/60 dark:border-gray-600 dark:placeholder-gray-400 dark:focus:border-gray-500 dark:focus:ring-gray-700/60 bg-gray-100 text-gray-900 dark:bg-gray-950 dark:text-gray-50"
+                            className="input-field"
                         />
                         <button
                             onClick={handleCheck}
                             disabled={isChecking}
-                            className="h-10 px-5 text-sm font-medium text-gray-900 focus:outline-none bg-white rounded-lg border border-gray-200 hover:bg-gray-100 hover:text-blue-700 focus:z-10 focus:ring-4 focus:ring-gray-100 dark:focus:ring-gray-700 dark:bg-gray-800 dark:text-gray-400 dark:border-gray-600 dark:hover:text-white dark:hover:bg-gray-700 disabled:opacity-50"
+                            className="btn-primary"
                         >
                             {isChecking ? 'Checking...' : 'Check'}
                         </button>
@@ -204,7 +204,7 @@ function SearchForm({status, onStatusChange, onProfileLoad, onFriendsLoad, onLoa
                 </label>
             </div>
 
-            <div className="text-sm text-gray-700 dark:text-gray-300">
+            <div className="text-sm text-secondary">
         <span
             className={status.kind === 'error' ? 'text-rose-700 dark:text-rose-400' : status.kind === 'warn' ? 'text-amber-700 dark:text-amber-400' : ''}>
           {status.message}
