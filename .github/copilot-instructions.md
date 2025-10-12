@@ -113,6 +113,13 @@ export STEAM_API_KEY=your-api-key-here
 - Handles Steam ID parsing from various input formats (URL, vanity name, Steam ID)
 - Displays VAC ban information and friend analysis
 
+### Frontend Caching (`cache.ts`)
+- Client-side caching with 24-hour TTL for friend data
+- Automatic cache versioning to prevent compatibility issues
+- **IMPORTANT**: When modifying cache schema or usage, increment `CACHE_VERSION` in `src/frontend/utils/cache.ts`
+- The version check runs automatically on module load and clears incompatible cache data
+- Maximum 5000 entries with LRU eviction (10% when full)
+
 ## Common Development Tasks
 
 ### Adding a New API Endpoint

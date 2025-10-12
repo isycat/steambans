@@ -1,11 +1,29 @@
-import type {ProfileSummary} from '../types/steam';
+import type {ProfileSummary, FriendData} from '../types/steam';
 
 interface ProfileSectionProps {
     summary: ProfileSummary | null;
+    friends: FriendData[];
     isLoading: boolean;
 }
 
-function ProfileSection({summary, isLoading}: ProfileSectionProps) {
+function ProfileSection({summary, friends, isLoading}: ProfileSectionProps) {
+    const vacCount = friends.filter((f) => f.bans.VACBanned).length;
+    const gameCount = friends.filter((f) => f.bans.NumberOfGameBans > 0).length;
+
+    // Sort friends: VAC bans first, then game bans, then alphabetically
+    const sortedFriends = [...friends].sort((a, b) => {
+        // VAC bans come first
+        if (a.bans.VACBanned && !b.bans.VACBanned) return -1;
+        if (!a.bans.VACBanned && b.bans.VACBanned) return 1;
+
+        // Then game bans
+        if (a.bans.NumberOfGameBans > 0 && b.bans.NumberOfGameBans === 0) return -1;
+        if (a.bans.NumberOfGameBans === 0 && b.bans.NumberOfGameBans > 0) return 1;
+
+        // Finally alphabetically
+        return a.player.personaname.localeCompare(b.player.personaname);
+    });
+
     const generateTextSummary = (summary: ProfileSummary): string => {
         let text = `${summary.id64} summary:`;
 
@@ -179,31 +197,101 @@ function ProfileSection({summary, isLoading}: ProfileSectionProps) {
                     <div className="spinner"/>
                 </div>
             ) : (
-                <div className="relative">
-                    <dl className="grid grid-cols-2 gap-3 text-sm mt-3">
-                        <div>
-                            <dt className="text-slate-500 dark:text-slate-400">Ban Status</dt>
-                            <dd>{summary ? formatBanStatus(summary) : '—'}</dd>
-                        </div>
-                        <div>
-                            <dt className="text-slate-500 dark:text-slate-400">Account Age</dt>
-                            <dd>{summary ? formatAccountAge(summary.timeCreated) : '—'}</dd>
-                        </div>
-                    </dl>
+                <>
+                    <div className="relative">
+                        <dl className="grid grid-cols-2 gap-3 text-sm mt-3">
+                            <div>
+                                <dt className="text-slate-500 dark:text-slate-400">Ban Status</dt>
+                                <dd>{summary ? formatBanStatus(summary) : '—'}</dd>
+                            </div>
+                            <div>
+                                <dt className="text-slate-500 dark:text-slate-400">Account Age</dt>
+                                <dd>{summary ? formatAccountAge(summary.timeCreated) : '—'}</dd>
+                            </div>
+                        </dl>
+                        {summary && (
+                            <button
+                                type="button"
+                                onClick={copyToClipboard}
+                                title="Copy text summary to clipboard"
+                                className="absolute bottom-0 right-0 w-8 h-8 inline-flex items-center justify-center rounded border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-300 dark:hover:bg-slate-600 transition-colors"
+                            >
+                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2"
+                                          d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/>
+                                </svg>
+                            </button>
+                        )}
+                    </div>
+
+                    {/* Friends List Section */}
                     {summary && (
-                        <button
-                            type="button"
-                            onClick={copyToClipboard}
-                            title="Copy text summary to clipboard"
-                            className="absolute bottom-0 right-0 w-8 h-8 inline-flex items-center justify-center rounded border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-300 dark:hover:bg-slate-600 transition-colors"
-                        >
-                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2"
-                                      d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/>
-                            </svg>
-                        </button>
+                        <div className="mt-6 pt-6 border-t border-slate-200 dark:border-slate-700">
+                            <div className="flex items-center justify-between mb-4">
+                                <h2 className="text-lg font-semibold">Friends List</h2>
+                                {friends.length > 0 && (
+                                    <div className="flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400">
+                                        <span>{friends.length} friends listed</span>
+                                        {vacCount > 0 && (
+                                            <span className="badge bg-rose-100 text-rose-700 ring-1 ring-rose-200">
+                                                {vacCount} VAC ban{vacCount !== 1 ? 's' : ''}
+                                            </span>
+                                        )}
+                                        {gameCount > 0 && (
+                                            <span className="badge bg-amber-100 text-amber-700 ring-1 ring-amber-200">
+                                                {gameCount} Game Ban{gameCount !== 1 ? 's' : ''}
+                                            </span>
+                                        )}
+                                    </div>
+                                )}
+                            </div>
+
+                            {friends.length > 0 ? (
+                                <ul className="divide-y divide-slate-100 dark:divide-slate-700 -mx-4 sm:-mx-6">
+                                    {sortedFriends.map((friend) => (
+                                        <li key={friend.player.steamid}
+                                            className="px-4 sm:px-6 py-4 flex items-center justify-between gap-4">
+                                            <div className="min-w-0">
+                                                <a
+                                                    href={`/${friend.player.steamid}`}
+                                                    className="friend-name block font-medium truncate hover:underline"
+                                                >
+                                                    {friend.player.personaname}
+                                                </a>
+                                                <a
+                                                    href={`https://steamcommunity.com/profiles/${friend.player.steamid}`}
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                    className="friend-id text-xs text-slate-500 dark:text-slate-400 mt-0.5 hover:underline"
+                                                >
+                                                    {friend.player.steamid}
+                                                </a>
+                                            </div>
+                                            <div className="flex items-center gap-2 shrink-0">
+                                                {friend.bans.VACBanned && (
+                                                    <span
+                                                        className="badge vac-badge bg-rose-100 text-rose-700 ring-1 ring-rose-200">VAC</span>
+                                                )}
+                                                {friend.bans.NumberOfGameBans > 0 && (
+                                                    <span
+                                                        className="badge game-badge bg-amber-100 text-amber-700 ring-1 ring-amber-200"
+                                                        title="Game ban present"
+                                                    >
+                                                        Game Ban
+                                                    </span>
+                                                )}
+                                            </div>
+                                        </li>
+                                    ))}
+                                </ul>
+                            ) : (
+                                <div className="py-8 text-center text-slate-500 dark:text-slate-400">
+                                    No friends data loaded
+                                </div>
+                            )}
+                        </div>
                     )}
-                </div>
+                </>
             )}
         </section>
     );
