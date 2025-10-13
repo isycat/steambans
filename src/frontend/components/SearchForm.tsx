@@ -118,9 +118,12 @@ function SearchForm({status, onStatusChange, onProfileLoad, onFriendsLoad, onLoa
                         const player: SteamPlayer | undefined = playerMap.get(id);
                         const bans: BanInfo | undefined = bansMap.get(id);
                         
-                        // Create friend data even if player or bans are missing
-                        // Use placeholder data for unknown friends
-                        const friendPlayer: SteamPlayer = player || {
+                        // Use player data from API if available, otherwise create fallback
+                        // If player exists but is missing personaname, default to 'Unknown'
+                        const friendPlayer: SteamPlayer = player ? {
+                            ...player,
+                            personaname: player.personaname || 'Unknown',
+                        } : {
                             steamid: id,
                             personaname: 'Unknown',
                             profileurl: `https://steamcommunity.com/profiles/${id}`,
