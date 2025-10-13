@@ -2,6 +2,7 @@ import type {SteamPlayer, BanInfo, Friend, SteamID64, VanityName} from '../types
 import {SteamID64 as toSteamID64} from '../types/steam';
 
 const API_BASE = '/steamapi';
+const BATCH_SIZE = 50;
 
 interface PlayerResponse {
     response: {
@@ -121,8 +122,8 @@ export async function getPlayersBatch(steamIds: SteamID64[]): Promise<SteamPlaye
     if (steamIds.length === 0) return [];
 
     const chunks: SteamID64[][] = [];
-    for (let i = 0; i < steamIds.length; i += 50) {
-        chunks.push(steamIds.slice(i, i + 50));
+    for (let i = 0; i < steamIds.length; i += BATCH_SIZE) {
+        chunks.push(steamIds.slice(i, i + BATCH_SIZE));
     }
 
     try {
@@ -152,8 +153,8 @@ export async function getBansBatch(steamIds: SteamID64[]): Promise<BanInfo[]> {
     if (steamIds.length === 0) return [];
 
     const chunks: SteamID64[][] = [];
-    for (let i = 0; i < steamIds.length; i += 50) {
-        chunks.push(steamIds.slice(i, i + 50));
+    for (let i = 0; i < steamIds.length; i += BATCH_SIZE) {
+        chunks.push(steamIds.slice(i, i + BATCH_SIZE));
     }
 
     try {
