@@ -24,8 +24,9 @@ class MockSteamApiController {
         "76561197960265729", // Friend 1 - No bans
         "76561197960265730", // Friend 2 - VAC banned
         "76561197960265731", // Friend 3 - Game banned
-        "76561197960265732", // Friend 4 - No bans
+        "76561197960265732", // Friend 4 - No bans (Gabe_2 - smurf name match)
         "76561197960265733", // Friend 5 - VAC banned
+        "76561197960265734", // Friend 6 - No bans (GabeNewell - smurf name match)
     )
 
     @GetMapping("/ISteamUser/ResolveVanityURL/v0001/", produces = [MediaType.APPLICATION_JSON_VALUE])
@@ -75,12 +76,18 @@ class MockSteamApiController {
                 in mockFriends -> {
                     val index = mockFriends.indexOf(id)
                     val timestamp = 1063407589 + (index * 86400)
+                    // Friend names: Friend 4 (Gabe_2) and Friend 6 (GabeNewell) match main profile name
+                    val friendName = when (index) {
+                        3 -> "Gabe_2" // Friend 4 - name variant
+                        5 -> "GabeNewell" // Friend 6 - name variant
+                        else -> "Test Friend ${index + 1}"
+                    }
                     """
                         {
                             "steamid": "$id",
                             "communityvisibilitystate": 3,
                             "profilestate": 1,
-                            "personaname": "Test Friend ${index + 1}",
+                            "personaname": "$friendName",
                             "profileurl": "https://steamcommunity.com/profiles/$id/",
                             "avatar": "https://avatars.steamstatic.com/fef49e7fa7e1997310d705b2a6158ff8dc1cdfeb.jpg",
                             "avatarmedium": "https://avatars.steamstatic.com/fef49e7fa7e1997310d705b2a6158ff8dc1cdfeb_medium.jpg",
