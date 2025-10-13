@@ -26,6 +26,7 @@ class MockSteamApiController {
         "76561197960265731", // Friend 3 - Game banned
         "76561197960265732", // Friend 4 - No bans
         "76561197960265733", // Friend 5 - VAC banned
+        "76561197960265734", // Friend 6 - Potential smurf (young account)
     )
 
     @GetMapping("/ISteamUser/ResolveVanityURL/v0001/", produces = [MediaType.APPLICATION_JSON_VALUE])
@@ -74,7 +75,12 @@ class MockSteamApiController {
                 """.trimIndent()
                 in mockFriends -> {
                     val index = mockFriends.indexOf(id)
-                    val timestamp = 1063407589 + (index * 86400)
+                    // Friend 6 (index 5) is a young account (smurf), created ~1 year ago
+                    val timestamp = if (index == 5) {
+                        System.currentTimeMillis() / 1000 - 365 * 24 * 60 * 60 // 1 year ago
+                    } else {
+                        1063407589 + (index * 86400) // Old accounts
+                    }
                     """
                         {
                             "steamid": "$id",
