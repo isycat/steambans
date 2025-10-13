@@ -3,7 +3,7 @@ import BanStatusDisplay from './BanStatusDisplay';
 import FriendsList from './FriendsList';
 import Badge from './Badge';
 import type {ProfileSummary, FriendData} from '../types/steam';
-import {getYearsBetween, isPotentialSmurf} from '../utils/dateUtils';
+import {getYearsBetween, areNamesSimilar} from '../utils/dateUtils';
 
 interface ProfileSectionProps {
     summary: ProfileSummary | null;
@@ -12,6 +12,11 @@ interface ProfileSectionProps {
 }
 
 function ProfileSection({summary, friends, isLoading}: ProfileSectionProps) {
+    // Check if any friend has a similar name to the main profile
+    const hasSimilarNamedFriend = summary && friends.some(friend => 
+        areNamesSimilar(friend.player.personaname, summary.persona)
+    );
+    
     const generateTextSummary = (summary: ProfileSummary): string => {
         let text: string = `${summary.id64} summary:`;
 
@@ -107,8 +112,8 @@ function ProfileSection({summary, friends, isLoading}: ProfileSectionProps) {
                     >
                         {summary?.persona || 'Account Summary'}
                     </a>
-                    {summary && isPotentialSmurf(summary.timeCreated) && (
-                        <Badge variant="smurf" title="Account less than 2 years old">Smurf?</Badge>
+                    {hasSimilarNamedFriend && (
+                        <Badge variant="smurf" title="Has friend(s) with similar name">Smurf?</Badge>
                     )}
                 </div>
                 {summary && <ProfileLinks steamId64={summary.id64}/>}
@@ -153,7 +158,7 @@ function ProfileSection({summary, friends, isLoading}: ProfileSectionProps) {
                     {/* Friends List Section */}
                     {summary && (
                         <div className="mt-6 pt-6 border-gray-200 dark:border-gray-700">
-                            <FriendsList friends={friends}/>
+                            <FriendsList friends={friends} mainProfileName={summary.persona}/>
                         </div>
                     )}
                 </>

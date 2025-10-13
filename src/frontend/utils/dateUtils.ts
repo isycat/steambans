@@ -38,17 +38,51 @@ export function formatDateWithAge(timestamp: number): string {
 }
 
 /**
- * Check if an account is potentially a smurf based on account age.
- * A smurf is typically a new account (less than 2 years old).
+ * Check if two names are similar enough to be considered potential smurfs.
+ * Compares names case-insensitively and checks for exact matches or variants.
  * 
- * @param timeCreated - Unix timestamp of account creation (optional)
- * @returns true if the account is potentially a smurf
+ * @param name1 - First name to compare
+ * @param name2 - Second name to compare
+ * @returns true if names match or are similar variants
  */
-export function isPotentialSmurf(timeCreated?: number): boolean {
-    if (!timeCreated) {
-        return false; // Cannot determine without creation date
+export function areNamesSimilar(name1: string, name2: string): boolean {
+    if (!name1 || !name2) {
+        return false;
     }
-    const accountDate = new Date(timeCreated * 1000);
-    const years = getYearsBetween(accountDate);
-    return years < 2;
+    
+    const normalize = (name: string) => name.toLowerCase().trim();
+    const n1 = normalize(name1);
+    const n2 = normalize(name2);
+    
+    // Exact match
+    if (n1 === n2) {
+        return true;
+    }
+    
+    // Remove spaces for comparison (e.g., "Gabe Newell" matches "GabeNewell")
+    const noSpaces1 = n1.replace(/\s+/g, '');
+    const noSpaces2 = n2.replace(/\s+/g, '');
+    
+    if (noSpaces1 === noSpaces2) {
+        return true;
+    }
+    
+    // Check for common smurf patterns: removing numbers, underscores, dashes
+    const cleanName = (name: string) => name.replace(/[\s_\-\d]+/g, '');
+    const clean1 = cleanName(n1);
+    const clean2 = cleanName(n2);
+    
+    if (clean1 && clean2 && clean1.length > 2 && clean2.length > 2) {
+        // Exact match after cleaning
+        if (clean1 === clean2) {
+            return true;
+        }
+        
+        // Check if one cleaned name contains the other (for variants like "GabeNewell" and "Gabe")
+        if (clean1.includes(clean2) || clean2.includes(clean1)) {
+            return true;
+        }
+    }
+    
+    return false;
 }

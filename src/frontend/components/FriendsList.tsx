@@ -4,9 +4,10 @@ import type {FriendData} from '../types/steam';
 
 interface FriendsListProps {
     friends: FriendData[];
+    mainProfileName: string;
 }
 
-function FriendsList({friends}: FriendsListProps) {
+function FriendsList({friends, mainProfileName}: FriendsListProps) {
     const vacCount = friends.filter((f) => f.bans.VACBanned).length;
     const gameCount = friends.filter((f) => f.bans.NumberOfGameBans > 0).length;
 
@@ -52,7 +53,7 @@ function FriendsList({friends}: FriendsListProps) {
             </div>
             <ul className="friend-list-container">
                 {sortedFriends.map((friend) => (
-                    <FriendListItem key={friend.player.steamid} friend={friend}/>
+                    <FriendListItem key={friend.player.steamid} friend={friend} mainProfileName={mainProfileName}/>
                 ))}
             </ul>
         </>

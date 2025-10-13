@@ -1,13 +1,14 @@
 import Badge from './Badge';
 import type {FriendData} from '../types/steam';
-import {isPotentialSmurf} from '../utils/dateUtils';
+import {areNamesSimilar} from '../utils/dateUtils';
 
 interface FriendListItemProps {
     friend: FriendData;
+    mainProfileName: string;
 }
 
-function FriendListItem({friend}: FriendListItemProps) {
-    const isSmurf = isPotentialSmurf(friend.player.timecreated);
+function FriendListItem({friend, mainProfileName}: FriendListItemProps) {
+    const isSmurf = areNamesSimilar(friend.player.personaname, mainProfileName);
     
     return (
         <li>
@@ -37,7 +38,7 @@ function FriendListItem({friend}: FriendListItemProps) {
                         <Badge variant="game" title="Game ban present">Game Ban</Badge>
                     )}
                     {isSmurf && (
-                        <Badge variant="smurf" title="Account less than 2 years old">Potential Smurf</Badge>
+                        <Badge variant="smurf" title="Name matches or is similar to main profile">Potential Smurf</Badge>
                     )}
                 </div>
             </a>
