@@ -2,67 +2,45 @@
 
 ## Overview
 
-The frontend is now built with **TypeScript** and **React**, using **Vite** as the build tool and dev server. This provides hot module replacement (HMR) for instant feedback during development.
+TypeScript + React frontend using Vite for development with hot module replacement (HMR).
 
 ## Development Setup
 
 ### Prerequisites
-- Java 17 or later (for backend)
-- Node.js is managed by Gradle (no manual installation needed)
+- Java 17+ (for backend)
+- Node.js managed by Gradle (no manual installation needed)
 
 ### Running in Development Mode
 
-The easiest way to run the application in development mode is to use IntelliJ IDEA or run the Gradle tasks:
+**Option 1: IntelliJ IDEA** (Recommended)  
+See [IntelliJ Setup Guide](INTELLIJ_SETUP.md) for one-click compound configuration.
 
-#### Option 1: IntelliJ IDEA (Recommended)
+**Option 2: Command Line**
 
-1. Open the project in IntelliJ IDEA
-2. Create a **Compound Run Configuration**:
-   - Go to `Run > Edit Configurations...`
-   - Click `+` and select `Compound`
-   - Name it "Steam Bans Dev Server"
-   - Add two configurations:
-     1. Spring Boot application (auto-detected)
-     2. Gradle task: `frontendDev`
-   - Click OK
-
-3. Run the compound configuration
-   - Backend will start on `http://localhost:8080`
-   - Frontend dev server will start on `http://localhost:3000`
-   - Open `http://localhost:3000` in your browser
-
-The Vite dev server proxies API requests to the backend, so everything works seamlessly.
-
-#### Option 2: Command Line
-
-Run both servers in separate terminals:
-
-**Terminal 1 - Backend:**
 ```bash
+# Terminal 1 - Backend
 ./gradlew bootRun
-```
 
-**Terminal 2 - Frontend:**
-```bash
+# Terminal 2 - Frontend
 ./gradlew frontendDev
 ```
 
-Then open `http://localhost:3000` in your browser.
+Open http://localhost:3000
 
-**Note:** The tasks have been enhanced with proper process cleanup to prevent ghost processes when stopped from IntelliJ. See the [IntelliJ Setup Guide](INTELLIJ_SETUP.md) for troubleshooting if you encounter leftover processes.
+**Note**: Gradle tasks include process cleanup to prevent ghost processes. See [IntelliJ Setup Guide](INTELLIJ_SETUP.md) for troubleshooting.
 
 ### How It Works
 
-- **Development**: 
-  - Vite dev server runs on port 3000
-  - Spring Boot backend runs on port 8080
-  - Vite proxies `/steamapi` requests to the backend
-  - Hot module replacement (HMR) for instant updates
+**Development**:
+- Vite dev server on port 3000
+- Spring Boot backend on port 8080
+- Vite proxies `/steamapi` requests to backend
+- HMR for instant updates
 
-- **Production**: 
-  - Frontend is built and bundled into `src/main/resources/static/`
-  - Spring Boot serves the static files
-  - Single port (8080) for both frontend and backend
+**Production**:
+- Frontend built to `src/main/resources/static/`
+- Spring Boot serves static files
+- Single port (8080)
 
 ## Building for Production
 
@@ -70,78 +48,56 @@ Then open `http://localhost:3000` in your browser.
 ./gradlew build
 ```
 
-This will:
-1. Install Node.js and npm (if not already installed)
-2. Install frontend dependencies
-3. Build the TypeScript/React frontend
-4. Build the Spring Boot backend
-5. Package everything into a single JAR
+This:
+1. Installs Node.js/npm (if needed)
+2. Installs frontend dependencies
+3. Builds TypeScript/React frontend
+4. Builds Spring Boot backend
+5. Packages into single JAR
 
 ## Project Structure
 
 ```
-src/
-├── frontend/
-│   ├── components/          # React components
-│   │   ├── Header.tsx
-│   │   ├── Menu.tsx
-│   │   ├── SearchForm.tsx
-│   │   ├── ProfileSection.tsx
-│   │   ├── FriendsSection.tsx
-│   │   └── ThemeProvider.tsx
-│   ├── types/               # TypeScript type definitions
-│   │   └── steam.ts
-│   ├── utils/               # Utility functions
-│   │   ├── steamParser.ts
-│   │   ├── steamApi.ts
-│   │   └── cache.ts
-│   ├── App.tsx              # Main app component
-│   ├── main.tsx             # Entry point
-│   ├── index.html           # HTML template
-│   └── index.css            # Global styles
-├── main/
-│   ├── kotlin/              # Backend code
-│   └── resources/
-│       ├── static-content/          # static-content assets (favicons, etc.)
-│       ├── static/          # static assets (favicons, etc.)
-│       └── application.properties
+src/frontend/
+├── components/          # React components (Header, Menu, SearchForm, etc.)
+├── types/steam.ts       # TypeScript type definitions
+├── utils/               # steamParser, steamApi, cache
+├── App.tsx              # Main component
+├── main.tsx             # Entry point
+├── index.html           # HTML template
+└── index.css            # Global styles
+
+src/main/
+├── kotlin/              # Backend code
+└── resources/
+    ├── static-content/  # Static assets (favicons)
+    └── application.properties
 ```
 
 ## Technologies
 
-- **TypeScript**: Type-safe JavaScript
-- **React**: Component-based UI library
-- **Vite**: Fast build tool with HMR
-- **Tailwind CSS**: Utility-first CSS framework
-- **Gradle**: Build automation (manages Node.js/npm)
-
-## Tips
-
-- Changes to frontend code auto-reload in the browser (HMR)
-- Changes to backend code require a backend restart
-- Clear browser cache if you see stale data
-- Use browser DevTools for debugging React components
+- **TypeScript** - Type-safe JavaScript
+- **React** - Component-based UI
+- **Vite** - Fast build tool with HMR
+- **Tailwind CSS** - Utility-first CSS
+- **Gradle** - Build automation (manages Node.js/npm)
 
 ## Cache Management
 
-The application uses localStorage for caching friend data to reduce API calls:
-
-- **Cache TTL**: 24 hours
-- **Cache Size**: Maximum 5000 entries with LRU eviction
-- **Versioning**: Automatic cache clearing when schema changes
+localStorage caches friend data to reduce API calls:
+- **TTL**: 24 hours
+- **Size**: Max 5000 entries with LRU eviction
+- **Versioning**: Auto-clears on schema changes
 
 ### For Developers
 
-When modifying cache schema or usage in `src/frontend/utils/cache.ts`:
+When modifying cache in `src/frontend/utils/cache.ts`:
+1. Increment `CACHE_VERSION` constant
+2. Add comment explaining the change
 
-1. Increment the `CACHE_VERSION` constant (e.g., from `1` to `2`)
-2. Add a comment explaining what changed
-3. The version check runs on module load and automatically clears incompatible caches
-
-**Example:**
 ```typescript
-// CACHE_VERSION: Increment this whenever the cache schema or usage changes.
 // Version 1: Initial implementation
 // Version 2: Added new field to CacheEntry
 const CACHE_VERSION = 2;
 ```
+

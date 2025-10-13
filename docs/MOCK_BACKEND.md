@@ -1,152 +1,91 @@
 # Mock Steam Backend
 
-This document describes the mock Steam API backend implementation for testing purposes.
+Mock Steam API implementation for testing without API key or network connectivity.
 
 ## Overview
 
-The mock backend provides a minimal, realistic Steam API implementation that allows testing the application without requiring:
-- A real Steam API key
-- Network connectivity to Steam servers
-- Rate limiting concerns
+Provides minimal, realistic Steam API responses for testing:
+- No Steam API key required
+- No network connectivity needed
+- No rate limiting concerns
 
 ## Activation
 
-The mock backend is activated using Spring profiles:
-
-### In Tests
-Tests automatically use the `test` profile which activates the mock backend:
+**Tests**: Automatically use `test` profile
 
 ```kotlin
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest(webEnvironment = RANDOM_PORT)
 @TestPropertySource(properties = ["steam.api.key=test-key"])
 @ActiveProfiles("test")
 class SteambansApplicationTests { ... }
 ```
 
-### Running Locally with Mock Backend
+**Local Development**:
 
 ```bash
 # Using Gradle
 SPRING_PROFILES_ACTIVE=mock ./gradlew bootRun
 
-# Or using the JAR
+# Using JAR
 java -jar build/libs/steambans-0.0.1-SNAPSHOT.jar --spring.profiles.active=mock
 ```
 
 ## Mock Data
 
-The mock backend provides data for the following test profile:
+**Primary Test Account**:
+- Name: Gabe Newell
+- Vanity URL: `gabelogannewell`
+- SteamID64: `76561197960287930`
+- Status: No bans
+- Created: September 12, 2003
 
-### Primary Test Account
-- **Name**: Gabe Newell
-- **Vanity URL**: `gabelogannewell`
-- **SteamID64**: `76561197960287930`
-- **Ban Status**: No bans
-- **Account Created**: September 12, 2003
-
-### Friends List (5 friends)
-
-1. **Test Friend 1** (`76561197960265729`)
-   - No bans
-   
-2. **Test Friend 2** (`76561197960265730`)
-   - VAC banned (1 ban)
-   - Days since last ban: 365
-
-3. **Test Friend 3** (`76561197960265731`)
-   - Game banned (2 bans)
-   - Days since last ban: 180
-
-4. **Test Friend 4** (`76561197960265732`)
-   - No bans
-
-5. **Test Friend 5** (`76561197960265733`)
-   - VAC banned (1 ban)
-   - Days since last ban: 365
+**Friends (5 total)**:
+1. Test Friend 1 - No bans
+2. Test Friend 2 - VAC banned (1 ban, 365 days ago)
+3. Test Friend 3 - Game banned (2 bans, 180 days ago)
+4. Test Friend 4 - No bans
+5. Test Friend 5 - VAC banned (1 ban, 365 days ago)
 
 ## Supported Endpoints
 
-The mock backend implements the following Steam API endpoints:
+All under `/steamapi` prefix:
 
-### 1. Resolve Vanity URL
-```
-GET /steamapi/ISteamUser/ResolveVanityURL/v0001/?vanityurl={name}
-```
-Returns the SteamID64 for the vanity name `gabelogannewell`.
+1. **Resolve Vanity URL**: `/ISteamUser/ResolveVanityURL/v0001/?vanityurl={name}`
+2. **Player Summaries**: `/ISteamUser/GetPlayerSummaries/v0002/?steamids={ids}`
+3. **Player Bans**: `/ISteamUser/GetPlayerBans/v1/?steamids={ids}`
+4. **Friends List**: `/ISteamUser/GetFriendList/v0001/?steamid={id}&relationship=friend`
 
-### 2. Get Player Summaries
-```
-GET /steamapi/ISteamUser/GetPlayerSummaries/v0002/?steamids={ids}
-```
-Returns player profile information for the test account and friends.
+## Testing
 
-### 3. Get Player Bans
-```
-GET /steamapi/ISteamUser/GetPlayerBans/v1/?steamids={ids}
-```
-Returns ban information for the test account and friends.
+Visit http://localhost:8080/gabelogannewell (or use SteamID64 directly)
 
-### 4. Get Friends List
-```
-GET /steamapi/ISteamUser/GetFriendList/v0001/?steamid={id}&relationship=friend
-```
-Returns the friends list for the test account. Returns 401 for other Steam IDs (simulating private friends list).
+**Expected**:
+- Profile: "Gabe Newell" with "No Bans"
+- 5 friends: 2 with VAC badges, 1 with Game Ban badge, 2 clean
 
-## Testing Examples
+## Implementation
 
-### Test Vanity URL Resolution
-```bash
-curl http://localhost:8080/steamapi/ISteamUser/ResolveVanityURL/v0001/?vanityurl=gabelogannewell
-```
+**Location**: `src/main/kotlin/com/isycat/steambans/controller/MockSteamApiController.kt`
 
-### Test Profile Loading
-Visit: http://localhost:8080/gabelogannewell
+**Profile Activation**:
+- `MockSteamApiController`: Active when `test` or `mock` profile enabled
+- `SteamApiProxyController`: Active when `test` and `mock` NOT enabled
 
-Or directly: http://localhost:8080/76561197960287930
-
-### Expected Results
-- Profile displays "Gabe Newell" with "No Bans" status
-- Friends list shows 5 friends
-- 2 friends marked with "VAC" badge (red)
-- 1 friend marked with "Game Ban" badge (yellow)
-- 2 friends with no bans
-
-## Implementation Details
-
-### Controller Location
-`src/main/kotlin/com/isycat/steambans/controller/MockSteamApiController.kt`
-
-### Profile Activation
-- **MockSteamApiController**: Active when `test` or `mock` profile is enabled
-- **SteamApiProxyController**: Active when `test` and `mock` profiles are NOT enabled
-
-This ensures only one controller handles the `/steamapi` endpoints at a time.
-
-### Configuration
-The mock backend requires no special configuration. It works without a Steam API key.
+Only one controller handles `/steamapi` endpoints at a time. No Steam API key needed.
 
 ## Limitations
 
-The mock backend is intentionally minimal and only supports:
-- The single test profile (Gabe Newell)
-- Its 5 friends
-- Basic vanity URL resolution for `gabelogannewell`
+Minimal by design:
+- Single test profile (Gabe Newell)
+- 5 friends
+- Vanity URL: `gabelogannewell` only
 
-Any other Steam IDs will return empty results or error responses.
+Other Steam IDs return empty/error responses.
 
 ## Use Cases
 
-1. **Automated Testing**: GitHub Actions and CI/CD pipelines can run tests without Steam API credentials
-2. **Local Development**: Developers can test the UI without setting up a Steam API key
-3. **Pull Request Verification**: Copilot agents can verify UI changes work correctly
-4. **Integration Tests**: Backend and frontend integration can be tested reliably
+- Automated testing (CI/CD, GitHub Actions)
+- Local development without API key
+- Pull request verification
+- Integration testing
 
-## Future Enhancements
-
-If more comprehensive testing is needed, consider:
-- Adding more test profiles with different ban scenarios
-- Supporting configurable mock data via JSON files
-- Adding error simulation for testing error handling
-- Supporting more Steam IDs for broader test coverage
-
-However, the current minimal implementation meets the stated goal: providing a simple method for verifying changes work correctly.
