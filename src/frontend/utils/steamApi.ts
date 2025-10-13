@@ -121,8 +121,8 @@ export async function getPlayersBatch(steamIds: SteamID64[]): Promise<SteamPlaye
     if (steamIds.length === 0) return [];
 
     const chunks: SteamID64[][] = [];
-    for (let i = 0; i < steamIds.length; i += 100) {
-        chunks.push(steamIds.slice(i, i + 100));
+    for (let i = 0; i < steamIds.length; i += 50) {
+        chunks.push(steamIds.slice(i, i + 50));
     }
 
     try {
@@ -130,7 +130,10 @@ export async function getPlayersBatch(steamIds: SteamID64[]): Promise<SteamPlaye
             chunks.map(async (chunk: SteamID64[]): Promise<SteamPlayer[]> => {
                 const ids: string = chunk.join(',');
                 const res: Response = await fetch(`${API_BASE}/ISteamUser/GetPlayerSummaries/v0002/?steamids=${ids}`);
-                if (!res.ok) return [];
+                if (!res.ok) {
+                    console.error(`Failed to fetch player summaries batch: ${res.status} ${res.statusText}`);
+                    return [];
+                }
                 const data: PlayerResponse = await res.json();
                 return data.response?.players || [];
             })
@@ -149,8 +152,8 @@ export async function getBansBatch(steamIds: SteamID64[]): Promise<BanInfo[]> {
     if (steamIds.length === 0) return [];
 
     const chunks: SteamID64[][] = [];
-    for (let i = 0; i < steamIds.length; i += 100) {
-        chunks.push(steamIds.slice(i, i + 100));
+    for (let i = 0; i < steamIds.length; i += 50) {
+        chunks.push(steamIds.slice(i, i + 50));
     }
 
     try {
@@ -158,7 +161,10 @@ export async function getBansBatch(steamIds: SteamID64[]): Promise<BanInfo[]> {
             chunks.map(async (chunk: SteamID64[]): Promise<BanInfo[]> => {
                 const ids: string = chunk.join(',');
                 const res: Response = await fetch(`${API_BASE}/ISteamUser/GetPlayerBans/v1/?steamids=${ids}`);
-                if (!res.ok) return [];
+                if (!res.ok) {
+                    console.error(`Failed to fetch player bans batch: ${res.status} ${res.statusText}`);
+                    return [];
+                }
                 const data: BansResponse = await res.json();
                 return data.players || [];
             })
