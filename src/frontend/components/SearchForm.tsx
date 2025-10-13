@@ -1,6 +1,6 @@
 import {useState, useEffect, useRef} from 'react';
 import type {ProfileSummary, FriendData, Friend, SteamPlayer, BanInfo, SteamID64} from '../types/steam';
-import {VanityName as toVanityName, BanCount as toBanCount, Days as toDays} from '../types/steam';
+import {VanityName as toVanityName, BanCount as toBanCount, Days as toDays, Minutes as toMinutes} from '../types/steam';
 import {parseSteamInput, convertToSteamId64} from '../utils/steamParser';
 import {
     resolveVanityUrl,
@@ -8,7 +8,8 @@ import {
     getPlayerBans,
     getFriendsList,
     getPlayersBatch,
-    getBansBatch
+    getBansBatch,
+    getCS2Playtime
 } from '../utils/steamApi';
 import {getFriends as getCachedFriends, setFriend as setCachedFriend} from '../utils/cache';
 
@@ -65,10 +66,13 @@ function SearchForm({status, onStatusChange, onProfileLoad, onFriendsLoad, onLoa
             }
 
             onStatusChange({message: 'Fetching profile...', kind: 'info'});
-            const [player, bans]: [SteamPlayer, BanInfo] = await Promise.all([
+            const [player, bans, cs2Playtime]: [SteamPlayer, BanInfo, number | undefined] = await Promise.all([
                 getPlayerSummary(steamId64),
                 getPlayerBans(steamId64),
+                getCS2Playtime(steamId64),
             ]);
+
+            const cs2PlaytimeTyped = cs2Playtime !== undefined ? toMinutes(cs2Playtime) : undefined;
 
             onStatusChange({message: 'Fetching friends list...', kind: 'info'});
             let friendsList: Friend[];
@@ -91,6 +95,7 @@ function SearchForm({status, onStatusChange, onProfileLoad, onFriendsLoad, onLoa
                 friendCount: friendsList.length,
                 friendVacCount: toBanCount(0),
                 friendGameCount: toBanCount(0),
+                cs2PlaytimeMinutes: cs2PlaytimeTyped,
             };
 
             onProfileLoad(summary);
