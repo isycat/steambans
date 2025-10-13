@@ -36,3 +36,19 @@ export function formatDateWithAge(timestamp: number): string {
     });
     return `${formattedDate} (${years} years)`;
 }
+
+/**
+ * Check if an account is potentially a smurf based on account age.
+ * A smurf is typically a new account (less than 2 years old).
+ * 
+ * @param timeCreated - Unix timestamp of account creation (optional)
+ * @returns true if the account is potentially a smurf
+ */
+export function isPotentialSmurf(timeCreated?: number): boolean {
+    if (!timeCreated) {
+        return false; // Cannot determine without creation date
+    }
+    const accountDate = new Date(timeCreated * 1000);
+    const years = getYearsBetween(accountDate);
+    return years < 2;
+}

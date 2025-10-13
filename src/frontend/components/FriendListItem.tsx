@@ -1,11 +1,14 @@
 import Badge from './Badge';
 import type {FriendData} from '../types/steam';
+import {isPotentialSmurf} from '../utils/dateUtils';
 
 interface FriendListItemProps {
     friend: FriendData;
 }
 
 function FriendListItem({friend}: FriendListItemProps) {
+    const isSmurf = isPotentialSmurf(friend.player.timecreated);
+    
     return (
         <li>
             <a
@@ -32,6 +35,9 @@ function FriendListItem({friend}: FriendListItemProps) {
                     )}
                     {friend.bans.NumberOfGameBans > 0 && (
                         <Badge variant="game" title="Game ban present">Game Ban</Badge>
+                    )}
+                    {isSmurf && (
+                        <Badge variant="smurf" title="Account less than 2 years old">Potential Smurf</Badge>
                     )}
                 </div>
             </a>

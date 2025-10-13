@@ -1,8 +1,9 @@
 import ProfileLinks from './ProfileLinks';
 import BanStatusDisplay from './BanStatusDisplay';
 import FriendsList from './FriendsList';
+import Badge from './Badge';
 import type {ProfileSummary, FriendData} from '../types/steam';
-import {getYearsBetween} from '../utils/dateUtils';
+import {getYearsBetween, isPotentialSmurf} from '../utils/dateUtils';
 
 interface ProfileSectionProps {
     summary: ProfileSummary | null;
@@ -97,14 +98,19 @@ function ProfileSection({summary, friends, isLoading}: ProfileSectionProps) {
     return (
         <section className="mt-6 card p-4 sm:p-6 pb-0 sm:pb-0 overflow-hidden">
             <div className="flex items-center justify-between gap-2">
-                <a
-                    href={summary?.profileUrl || '#'}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="friend-name text-2xl font-semibold truncate hover:underline"
-                >
-                    {summary?.persona || 'Account Summary'}
-                </a>
+                <div className="flex items-center gap-2 min-w-0">
+                    <a
+                        href={summary?.profileUrl || '#'}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="friend-name text-2xl font-semibold truncate hover:underline"
+                    >
+                        {summary?.persona || 'Account Summary'}
+                    </a>
+                    {summary && isPotentialSmurf(summary.timeCreated) && (
+                        <Badge variant="smurf" title="Account less than 2 years old">Smurf?</Badge>
+                    )}
+                </div>
                 {summary && <ProfileLinks steamId64={summary.id64}/>}
             </div>
 
