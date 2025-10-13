@@ -118,8 +118,12 @@ function SearchForm({status, onStatusChange, onProfileLoad, onFriendsLoad, onLoa
                         const player: SteamPlayer | undefined = playerMap.get(id);
                         const bans: BanInfo | undefined = bansMap.get(id);
                         
-                        // Only use player data if it exists and has a valid personaname
-                        const friendPlayer: SteamPlayer = (player && player.personaname) ? player : {
+                        // Use player data from API if available, otherwise create fallback
+                        // If player exists but is missing personaname, default to 'Unknown'
+                        const friendPlayer: SteamPlayer = player ? {
+                            ...player,
+                            personaname: player.personaname || 'Unknown',
+                        } : {
                             steamid: id,
                             personaname: 'Unknown',
                             profileurl: `https://steamcommunity.com/profiles/${id}`,
