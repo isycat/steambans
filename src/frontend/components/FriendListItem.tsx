@@ -1,14 +1,14 @@
 import Badge from './Badge';
-import type {FriendData} from '../types/steam';
-import {areNamesSimilar} from '../utils/dateUtils';
+import type {FriendData, ProfileSummary} from '../types/steam';
+import {isPotentialSmurf} from '../utils/dateUtils';
 
 interface FriendListItemProps {
     friend: FriendData;
-    mainProfileName: string;
+    mainProfile: ProfileSummary;
 }
 
-function FriendListItem({friend, mainProfileName}: FriendListItemProps) {
-    const isSmurf = areNamesSimilar(friend.player.personaname, mainProfileName);
+function FriendListItem({friend, mainProfile}: FriendListItemProps) {
+    const isSmurf = isPotentialSmurf(friend, mainProfile);
     
     return (
         <li>

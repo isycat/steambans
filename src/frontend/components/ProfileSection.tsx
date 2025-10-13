@@ -3,7 +3,7 @@ import BanStatusDisplay from './BanStatusDisplay';
 import FriendsList from './FriendsList';
 import Badge from './Badge';
 import type {ProfileSummary, FriendData} from '../types/steam';
-import {getYearsBetween, areNamesSimilar} from '../utils/dateUtils';
+import {getYearsBetween, isPotentialSmurf} from '../utils/dateUtils';
 
 interface ProfileSectionProps {
     summary: ProfileSummary | null;
@@ -14,7 +14,7 @@ interface ProfileSectionProps {
 function ProfileSection({summary, friends, isLoading}: ProfileSectionProps) {
     // Check if any friend has a similar name to the main profile
     const hasSimilarNamedFriend = summary && friends.some(friend => 
-        areNamesSimilar(friend.player.personaname, summary.persona)
+        isPotentialSmurf(friend, summary)
     );
     
     const generateTextSummary = (summary: ProfileSummary): string => {
@@ -158,7 +158,7 @@ function ProfileSection({summary, friends, isLoading}: ProfileSectionProps) {
                     {/* Friends List Section */}
                     {summary && (
                         <div className="mt-6 pt-6 border-gray-200 dark:border-gray-700">
-                            <FriendsList friends={friends} mainProfileName={summary.persona}/>
+                            <FriendsList friends={friends} mainProfile={summary}/>
                         </div>
                     )}
                 </>

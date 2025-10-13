@@ -1,3 +1,5 @@
+import type {FriendData, ProfileSummary} from '../types/steam';
+
 /**
  * Calculate the number of full years between two dates.
  * Uses proper date arithmetic instead of approximating with 365.25 days.
@@ -45,7 +47,7 @@ export function formatDateWithAge(timestamp: number): string {
  * @param name2 - Second name to compare
  * @returns true if names match or are similar variants
  */
-export function areNamesSimilar(name1: string, name2: string): boolean {
+function areNamesSimilar(name1: string, name2: string): boolean {
     if (!name1 || !name2) {
         return false;
     }
@@ -86,3 +88,18 @@ export function areNamesSimilar(name1: string, name2: string): boolean {
     
     return false;
 }
+
+/**
+ * Check if a friend is potentially a smurf account of the main profile.
+ * Currently compares names, but can be extended to compare other attributes.
+ * 
+ * @param friend - The friend data to check
+ * @param mainProfile - The main profile to compare against
+ * @returns true if the friend is potentially a smurf
+ */
+export function isPotentialSmurf(friend: FriendData, mainProfile: ProfileSummary): boolean {
+    // Currently only compares names, but this function can be extended
+    // to compare other attributes like account age, CS2 playtime, etc.
+    return areNamesSimilar(friend.player.personaname, mainProfile.persona);
+}
+
