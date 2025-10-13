@@ -5,6 +5,7 @@ export type VanityName = string & { readonly __brand: 'VanityName' };
 export type Days = number & { readonly __brand: 'Days' };
 export type UnixTimestamp = number & { readonly __brand: 'UnixTimestamp' };
 export type BanCount = number & { readonly __brand: 'BanCount' };
+export type Minutes = number & { readonly __brand: 'Minutes' };
 
 // Type constructors
 export const SteamID64 = (value: string): SteamID64 => value as SteamID64;
@@ -13,6 +14,7 @@ export const VanityName = (value: string): VanityName => value as VanityName;
 export const Days = (value: number): Days => value as Days;
 export const UnixTimestamp = (value: number): UnixTimestamp => value as UnixTimestamp;
 export const BanCount = (value: number): BanCount => value as BanCount;
+export const Minutes = (value: number): Minutes => value as Minutes;
 
 export interface SteamPlayer {
     steamid: SteamID64;
@@ -45,6 +47,11 @@ export interface FriendData {
     bans: BanInfo;
 }
 
+export interface OwnedGame {
+    appid: number;
+    playtime_forever: Minutes;
+}
+
 export interface ProfileSummary {
     id64: SteamID64;
     persona: string;
@@ -57,6 +64,7 @@ export interface ProfileSummary {
     friendCount: number;
     friendVacCount: BanCount;
     friendGameCount: BanCount;
+    cs2PlaytimeMinutes?: Minutes;
 }
 
 export interface ParsedSteamInput {

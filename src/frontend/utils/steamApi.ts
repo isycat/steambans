@@ -1,5 +1,5 @@
-import type {SteamPlayer, BanInfo, Friend, SteamID64, VanityName} from '../types/steam';
-import {SteamID64 as toSteamID64} from '../types/steam';
+import type {SteamPlayer, BanInfo, Friend, SteamID64, VanityName, OwnedGame, Minutes} from '../types/steam';
+import {SteamID64 as toSteamID64, Minutes as toMinutes} from '../types/steam';
 
 const API_BASE = '/steamapi';
 const BATCH_SIZE = 50;
@@ -19,6 +19,14 @@ interface FriendsResponse {
         friends: Friend[];
     };
 }
+
+interface OwnedGamesResponse {
+    response: {
+        games?: OwnedGame[];
+    };
+}
+
+const CS2_APP_ID = 730;
 
 export async function resolveVanityUrl(vanityName: VanityName): Promise<SteamID64> {
     try {
@@ -177,5 +185,35 @@ export async function getBansBatch(steamIds: SteamID64[]): Promise<BanInfo[]> {
             throw new Error('Unable to connect to backend server. Please check if the server is running.');
         }
         throw err;
+    }
+}
+
+export async function getCS2Playtime(steamId64: SteamID64): Promise<Minutes | undefined> {
+    try {
+        // Build URL with properly encoded parameters
+        const url = `${API_BASE}/IPlayerService/GetOwnedGames/v1/?steamid=${steamId64}&appids_filter%5B0%5D=${CS2_APP_ID}&include_played_free_games=1`;
+        const res: Response = await fetch(url);
+        
+        // Check for backend connectivity issues
+        if (!res.ok && (res.status === 502 || res.status === 503 || res.status === 504)) {
+            throw new Error('Unable to connect to backend server. The server may be down or unavailable.');
+        }
+        
+        if (!res.ok) {
+            // If we get an error (e.g., private profile), return undefined instead of throwing
+            console.warn(`Failed to fetch CS2 playtime: ${res.status} ${res.statusText}`);
+            return undefined;
+        }
+
+        const data: OwnedGamesResponse = await res.json();
+        const cs2Game = data.response?.games?.find((game: OwnedGame) => game.appid === CS2_APP_ID);
+        return cs2Game ? toMinutes(cs2Game.playtime_forever) : undefined;
+    } catch (err: unknown) {
+        if (err instanceof TypeError && err.message.includes('fetch')) {
+            throw new Error('Unable to connect to backend server. Please check if the server is running.');
+        }
+        // For any other error, log and return undefined (non-fatal)
+        console.warn('Error fetching CS2 playtime:', err);
+        return undefined;
     }
 }
