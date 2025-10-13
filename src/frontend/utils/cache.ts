@@ -2,8 +2,8 @@ import type {FriendData, SteamID64} from '../types/steam';
 
 // CACHE_VERSION: Increment this whenever the cache schema or usage changes.
 // This will automatically clear the cache for all users to prevent compatibility issues.
-// Current version: 2 (fix for unknown friends bug - don't cache 'Unknown' entries)
-const CACHE_VERSION: number = 2;
+// Current version: 1 (initial implementation)
+const CACHE_VERSION: number = 1;
 const CACHE_VERSION_KEY: string = 'steamcache_version';
 const CACHE_KEY_PREFIX: string = 'steamcache_friend_';
 const CACHE_INDEX_KEY: string = 'steamcache_index';
@@ -122,14 +122,6 @@ export function getFriend(steamId64: SteamID64): FriendData | null {
         const age: number = Date.now() - cacheEntry.timestamp;
 
         if (age > CACHE_TTL_MS) {
-            localStorage.removeItem(getCacheKey(steamId64));
-            removeFromIndex(steamId64);
-            return null;
-        }
-
-        // Treat cached entries with 'Unknown' personaname as stale/missing
-        // so they can be re-fetched when the API is available
-        if (cacheEntry.data.player.personaname === 'Unknown') {
             localStorage.removeItem(getCacheKey(steamId64));
             removeFromIndex(steamId64);
             return null;
