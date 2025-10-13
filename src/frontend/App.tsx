@@ -56,11 +56,13 @@ function App() {
                     }}
                 />
 
-                <ProfileSection
-                    summary={profileSummary}
-                    friends={friends}
-                    isLoading={isLoading}
-                />
+                {(profileSummary || isLoading) && (
+                    <ProfileSection
+                        summary={profileSummary}
+                        friends={friends}
+                        isLoading={isLoading}
+                    />
+                )}
             </div>
         </div>
     );
