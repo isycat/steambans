@@ -38,6 +38,16 @@ function ProfileSection({summary, friends, isLoading}: ProfileSectionProps) {
             text += `, created ${formattedDate} (${years} year${years !== 1 ? 's' : ''}) ago`;
         }
 
+        // CS2 playtime
+        if (summary.cs2PlaytimeMinutes !== undefined && summary.cs2PlaytimeMinutes > 0) {
+            const hours: number = Math.floor(summary.cs2PlaytimeMinutes / 60);
+            if (hours < 1) {
+                text += `, ${summary.cs2PlaytimeMinutes} minutes on CS2`;
+            } else {
+                text += `, ${hours.toLocaleString()} hours on CS2`;
+            }
+        }
+
         // Friends info
         const friendBanParts = [];
         if (summary.friendVacCount > 0) {
@@ -77,6 +87,13 @@ function ProfileSection({summary, friends, isLoading}: ProfileSectionProps) {
         return `${formattedDate} (${years} years)`;
     };
 
+    const formatPlaytime = (minutes?: number) => {
+        if (minutes === undefined || minutes === 0) return '—';
+        const hours = Math.floor(minutes / 60);
+        if (hours < 1) return `${minutes} min`;
+        return `${hours.toLocaleString()} hrs`;
+    };
+
     return (
         <section className="mt-6 card p-4 sm:p-6 pb-0 sm:pb-0 overflow-hidden">
             <div className="flex items-center justify-between gap-2">
@@ -106,6 +123,10 @@ function ProfileSection({summary, friends, isLoading}: ProfileSectionProps) {
                             <div>
                                 <dt className="text-muted">Account Age</dt>
                                 <dd>{summary ? formatAccountAge(summary.timeCreated) : '—'}</dd>
+                            </div>
+                            <div>
+                                <dt className="text-muted">CS2 Playtime</dt>
+                                <dd>{summary ? formatPlaytime(summary.cs2PlaytimeMinutes) : '—'}</dd>
                             </div>
                         </dl>
                         {summary && (

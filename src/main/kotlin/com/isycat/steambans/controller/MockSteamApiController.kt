@@ -195,4 +195,52 @@ class MockSteamApiController {
             """.trimIndent())
         }
     }
+
+    @GetMapping("/IPlayerService/GetOwnedGames/v1/", produces = [MediaType.APPLICATION_JSON_VALUE])
+    fun getOwnedGames(
+        @RequestParam steamid: String,
+        @RequestParam(name = "appids_filter", required = false) appIdsFilter: List<String>?,
+        @RequestParam(required = false) include_played_free_games: String?
+    ): ResponseEntity<String> {
+        return if (steamid == testSteamId) {
+            // CS2 App ID is 730, return 1234 hours (74040 minutes) for Gabe
+            ResponseEntity.ok("""
+                {
+                    "response": {
+                        "games": [
+                            {
+                                "appid": 730,
+                                "playtime_forever": 74040
+                            }
+                        ]
+                    }
+                }
+            """.trimIndent())
+        } else if (steamid in mockFriends) {
+            // Return varying playtime for mock friends
+            val index = mockFriends.indexOf(steamid)
+            val playtime = (index + 1) * 12000 // 200, 400, 600, 800, 1000 hours
+            ResponseEntity.ok("""
+                {
+                    "response": {
+                        "games": [
+                            {
+                                "appid": 730,
+                                "playtime_forever": $playtime
+                            }
+                        ]
+                    }
+                }
+            """.trimIndent())
+        } else {
+            // Return empty for unknown users
+            ResponseEntity.ok("""
+                {
+                    "response": {
+                        "games": []
+                    }
+                }
+            """.trimIndent())
+        }
+    }
 }
