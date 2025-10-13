@@ -2,12 +2,14 @@ import ProfileLinks from './ProfileLinks';
 import BanStatusDisplay from './BanStatusDisplay';
 import FriendsList from './FriendsList';
 import Badge from './Badge';
-import type {ProfileSummary, FriendData} from '../types/steam';
+import type {ProfileSummary, FriendData, SteamID64} from '../types/steam';
 import {getYearsBetween, isPotentialSmurf} from '../utils/dateUtils';
 
 interface ProfileSectionProps {
     summary: ProfileSummary | null;
     friends: FriendData[];
+    friendsOfFriends: Map<SteamID64, FriendData[]>;
+    onFriendsOfFriendsUpdate: (data: Map<SteamID64, FriendData[]>) => void;
     isLoading: boolean;
 }
 

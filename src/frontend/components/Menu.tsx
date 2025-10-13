@@ -1,10 +1,12 @@
 import {useState, useRef} from 'react';
 import {useTheme} from './ThemeProvider';
+import {useNetworkGraph} from './NetworkGraphProvider';
 import {clearCache} from '../utils/cache';
 
 function Menu() {
     const [isOpen, setIsOpen] = useState(false);
     const {theme, toggleTheme} = useTheme();
+    const {profileData, triggerNetworkGraph} = useNetworkGraph();
     const menuRef = useRef<HTMLDivElement>(null);
 
     const handleToggle = () => {
@@ -21,6 +23,13 @@ function Menu() {
         toggleTheme();
         setIsOpen(false);
     };
+
+    const handleNetworkGraph = () => {
+        triggerNetworkGraph();
+        setIsOpen(false);
+    };
+
+    const hasProfileData = profileData.summary && profileData.friends.length > 0;
 
     return (
         <div className="fixed top-2 right-2 z-50">
@@ -48,6 +57,16 @@ function Menu() {
                         className="menu-dropdown"
                     >
                         <div className="py-1">
+                            <button
+                                type="button"
+                                onClick={handleNetworkGraph}
+                                disabled={!hasProfileData}
+                                className="menu-item flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                                title={hasProfileData ? 'View friends network visualization' : 'Load a profile first'}
+                            >
+                                <span>🕸️</span>
+                                <span>Friends Network</span>
+                            </button>
                             <button
                                 type="button"
                                 onClick={handleThemeToggle}

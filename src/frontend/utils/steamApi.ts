@@ -1,5 +1,5 @@
-import type {SteamPlayer, BanInfo, Friend, SteamID64, VanityName, OwnedGame, Minutes} from '../types/steam';
-import {SteamID64 as toSteamID64, Minutes as toMinutes} from '../types/steam';
+import type {SteamPlayer, BanInfo, Friend, SteamID64, VanityName, OwnedGame, Minutes, FriendData} from '../types/steam';
+import {SteamID64 as toSteamID64, Minutes as toMinutes, BanCount as toBanCount, Days as toDays} from '../types/steam';
 
 const API_BASE = '/steamapi';
 const BATCH_SIZE = 50;
@@ -217,3 +217,52 @@ export async function getCS2Playtime(steamId64: SteamID64): Promise<Minutes | un
         return undefined;
     }
 }
+
+export async function getFriendsOfFriends(steamIds: SteamID64[], limit: number = 5): Promise<Map<SteamID64, FriendData[]>> {
+    const result = new Map<SteamID64, FriendData[]>();
+    
+    // Limit the number of friends we fetch friends for
+    const limitedIds = steamIds.slice(0, limit);
+    
+    for (const steamId of limitedIds) {
+        try {
+            // Get friends list
+            const friends = await getFriendsList(steamId);
+            if (friends.length === 0) continue;
+            
+            // Limit friends of friends to prevent too much data
+            const friendIds = friends.slice(0, 20).map(f => f.steamid);
+            
+            // Get player summaries and bans
+            const [players, bans] = await Promise.all([
+                getPlayersBatch(friendIds),
+                getBansBatch(friendIds),
+            ]);
+            
+            // Combine into FriendData
+            const friendData: FriendData[] = players.map(player => {
+                const banInfo = bans.find(b => b.SteamId === player.steamid);
+                return {
+                    player,
+                    bans: banInfo || {
+                        SteamId: player.steamid,
+                        CommunityBanned: false,
+                        VACBanned: false,
+                        NumberOfVACBans: toBanCount(0),
+                        DaysSinceLastBan: toDays(0),
+                        NumberOfGameBans: toBanCount(0),
+                        EconomyBan: 'none',
+                    },
+                };
+            });
+            
+            result.set(steamId, friendData);
+        } catch (err) {
+            // Skip friends with private profiles or errors
+            console.warn(`Could not fetch friends for ${steamId}:`, err);
+        }
+    }
+    
+    return result;
+}
+
