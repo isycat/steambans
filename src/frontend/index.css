@@ -19,6 +19,10 @@
         @apply badge bg-emerald-100 text-emerald-700 ring-1 ring-emerald-200;
     }
 
+    .badge-smurf {
+        @apply badge bg-cyan-100 text-cyan-700 ring-1 ring-cyan-200;
+    }
+
     .spinner {
         @apply w-8 h-8 border-4 border-gray-200 border-t-gray-600 rounded-full animate-spin;
     }

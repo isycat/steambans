@@ -1,12 +1,13 @@
 import Badge from './Badge';
 import FriendListItem from './FriendListItem';
-import type {FriendData} from '../types/steam';
+import type {FriendData, ProfileSummary} from '../types/steam';
 
 interface FriendsListProps {
     friends: FriendData[];
+    mainProfile: ProfileSummary;
 }
 
-function FriendsList({friends}: FriendsListProps) {
+function FriendsList({friends, mainProfile}: FriendsListProps) {
     const vacCount = friends.filter((f) => f.bans.VACBanned).length;
     const gameCount = friends.filter((f) => f.bans.NumberOfGameBans > 0).length;
 
@@ -52,7 +53,7 @@ function FriendsList({friends}: FriendsListProps) {
             </div>
             <ul className="friend-list-container">
                 {sortedFriends.map((friend) => (
-                    <FriendListItem key={friend.player.steamid} friend={friend}/>
+                    <FriendListItem key={friend.player.steamid} friend={friend} mainProfile={mainProfile}/>
                 ))}
             </ul>
         </>

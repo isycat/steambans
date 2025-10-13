@@ -1,8 +1,9 @@
 import ProfileLinks from './ProfileLinks';
 import BanStatusDisplay from './BanStatusDisplay';
 import FriendsList from './FriendsList';
+import Badge from './Badge';
 import type {ProfileSummary, FriendData} from '../types/steam';
-import {getYearsBetween} from '../utils/dateUtils';
+import {getYearsBetween, isPotentialSmurf} from '../utils/dateUtils';
 
 interface ProfileSectionProps {
     summary: ProfileSummary | null;
@@ -11,6 +12,11 @@ interface ProfileSectionProps {
 }
 
 function ProfileSection({summary, friends, isLoading}: ProfileSectionProps) {
+    // Check if any friend has a similar name to the main profile
+    const hasSimilarNamedFriend = summary && friends.some(friend => 
+        isPotentialSmurf(friend, summary)
+    );
+    
     const generateTextSummary = (summary: ProfileSummary): string => {
         let text: string = `${summary.id64} summary:`;
 
@@ -97,14 +103,19 @@ function ProfileSection({summary, friends, isLoading}: ProfileSectionProps) {
     return (
         <section className="mt-6 card p-4 sm:p-6 pb-0 sm:pb-0 overflow-hidden">
             <div className="flex items-center justify-between gap-2">
-                <a
-                    href={summary?.profileUrl || '#'}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="friend-name text-2xl font-semibold truncate hover:underline"
-                >
-                    {summary?.persona || 'Account Summary'}
-                </a>
+                <div className="flex items-center gap-2 min-w-0">
+                    <a
+                        href={summary?.profileUrl || '#'}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="friend-name text-2xl font-semibold truncate hover:underline"
+                    >
+                        {summary?.persona || 'Account Summary'}
+                    </a>
+                    {hasSimilarNamedFriend && (
+                        <Badge variant="smurf" title="Has friend(s) with similar name">Smurf?</Badge>
+                    )}
+                </div>
                 {summary && <ProfileLinks steamId64={summary.id64}/>}
             </div>
 
@@ -147,7 +158,7 @@ function ProfileSection({summary, friends, isLoading}: ProfileSectionProps) {
                     {/* Friends List Section */}
                     {summary && (
                         <div className="mt-6 pt-6 border-gray-200 dark:border-gray-700">
-                            <FriendsList friends={friends}/>
+                            <FriendsList friends={friends} mainProfile={summary}/>
                         </div>
                     )}
                 </>

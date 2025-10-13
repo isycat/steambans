@@ -1,3 +1,5 @@
+import type {FriendData, ProfileSummary} from '../types/steam';
+
 /**
  * Calculate the number of full years between two dates.
  * Uses proper date arithmetic instead of approximating with 365.25 days.
@@ -36,3 +38,68 @@ export function formatDateWithAge(timestamp: number): string {
     });
     return `${formattedDate} (${years} years)`;
 }
+
+/**
+ * Check if two names are similar enough to be considered potential smurfs.
+ * Compares names case-insensitively and checks for exact matches or variants.
+ * 
+ * @param name1 - First name to compare
+ * @param name2 - Second name to compare
+ * @returns true if names match or are similar variants
+ */
+function areNamesSimilar(name1: string, name2: string): boolean {
+    if (!name1 || !name2) {
+        return false;
+    }
+    
+    const normalize = (name: string) => name.toLowerCase().trim();
+    const n1 = normalize(name1);
+    const n2 = normalize(name2);
+    
+    // Exact match
+    if (n1 === n2) {
+        return true;
+    }
+    
+    // Remove spaces for comparison (e.g., "Gabe Newell" matches "GabeNewell")
+    const noSpaces1 = n1.replace(/\s+/g, '');
+    const noSpaces2 = n2.replace(/\s+/g, '');
+    
+    if (noSpaces1 === noSpaces2) {
+        return true;
+    }
+    
+    // Check for common smurf patterns: removing numbers, underscores, dashes
+    const cleanName = (name: string) => name.replace(/[\s_\-\d]+/g, '');
+    const clean1 = cleanName(n1);
+    const clean2 = cleanName(n2);
+    
+    if (clean1 && clean2 && clean1.length > 2 && clean2.length > 2) {
+        // Exact match after cleaning
+        if (clean1 === clean2) {
+            return true;
+        }
+        
+        // Check if one cleaned name contains the other (for variants like "GabeNewell" and "Gabe")
+        if (clean1.includes(clean2) || clean2.includes(clean1)) {
+            return true;
+        }
+    }
+    
+    return false;
+}
+
+/**
+ * Check if a friend is potentially a smurf account of the main profile.
+ * Currently compares names, but can be extended to compare other attributes.
+ * 
+ * @param friend - The friend data to check
+ * @param mainProfile - The main profile to compare against
+ * @returns true if the friend is potentially a smurf
+ */
+export function isPotentialSmurf(friend: FriendData, mainProfile: ProfileSummary): boolean {
+    // Currently only compares names, but this function can be extended
+    // to compare other attributes like account age, CS2 playtime, etc.
+    return areNamesSimilar(friend.player.personaname, mainProfile.persona);
+}
+
