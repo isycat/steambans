@@ -34,10 +34,27 @@ function NetworkPage() {
                 const steamId = toSteamID64(pathMatch[1]);
                 setIsLoading(true);
 
-                // Load profile summary
-                const [player, bans, playtime] = await Promise.all([
-                    getPlayerSummary(steamId), getPlayerBans(steamId), getCS2Playtime(steamId),
-                ]);
+                // Check cache for main profile first
+                const cachedProfile = getCachedFriends([steamId]).cached[steamId];
+                let player, bans, playtime;
+
+                if (cachedProfile) {
+                    // Use cached data
+                    player = cachedProfile.player;
+                    bans = cachedProfile.bans;
+                    playtime = await getCS2Playtime(steamId);
+                } else {
+                    // Load from API and cache
+                    [player, bans, playtime] = await Promise.all([
+                        getPlayerSummary(steamId), getPlayerBans(steamId), getCS2Playtime(steamId),
+                    ]);
+                    
+                    // Cache the main profile
+                    setCachedFriend(steamId, {
+                        player,
+                        bans,
+                    });
+                }
 
                 const summary: ProfileSummary = {
                     id64: steamId,
