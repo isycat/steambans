@@ -95,36 +95,34 @@ function NetworkPage() {
                     setLoadingStatus(`Loading friends (${friendsData.length}/${friendIds.length})...`);
                 }
 
-                // Load missing friends one at a time
+                // Batch load all missing friends data, then display one at a time
                 if (missing.length > 0) {
-                    for (let i = 0; i < missing.length; i++) {
-                        const steamId = missing[i];
-                        setLoadingStatus(`Loading friends (${friendsData.length + 1}/${friendIds.length})...`);
-                        
-                        const [friendPlayers, friendBans] = await Promise.all([
-                            getPlayersBatch([steamId]), getBansBatch([steamId]),
-                        ]);
+                    setLoadingStatus(`Loading ${missing.length} friends...`);
+                    
+                    const [friendPlayers, friendBans] = await Promise.all([
+                        getPlayersBatch(missing), getBansBatch(missing),
+                    ]);
 
-                        if (friendPlayers.length > 0) {
-                            const player = friendPlayers[0];
-                            const banInfo = friendBans.find(b => b.SteamId === player.steamid);
-                            const friendData: FriendData = {
-                                player, bans: banInfo || {
-                                    SteamId: player.steamid,
-                                    CommunityBanned: false,
-                                    VACBanned: false,
-                                    NumberOfVACBans: toBanCount(0),
-                                    DaysSinceLastBan: toDays(0),
-                                    NumberOfGameBans: toBanCount(0),
-                                    EconomyBan: 'none',
-                                },
-                            };
-                            friendsData.push(friendData);
-                            setCachedFriend(player.steamid, friendData);
-                            
-                            // Update friends state after each friend
-                            setFriends([...friendsData]);
-                        }
+                    // Process and display each friend one at a time
+                    for (const player of friendPlayers) {
+                        const banInfo = friendBans.find(b => b.SteamId === player.steamid);
+                        const friendData: FriendData = {
+                            player, bans: banInfo || {
+                                SteamId: player.steamid,
+                                CommunityBanned: false,
+                                VACBanned: false,
+                                NumberOfVACBans: toBanCount(0),
+                                DaysSinceLastBan: toDays(0),
+                                NumberOfGameBans: toBanCount(0),
+                                EconomyBan: 'none',
+                            },
+                        };
+                        friendsData.push(friendData);
+                        setCachedFriend(player.steamid, friendData);
+                        
+                        // Update friends state after each friend for iterative display
+                        setFriends([...friendsData]);
+                        setLoadingStatus(`Loading friends (${friendsData.length}/${friendIds.length})...`);
                     }
                 }
 
@@ -148,14 +146,14 @@ function NetworkPage() {
                             const {cached: fofCached, missing: fofMissing} = getCachedFriends(fofIds);
                             const fofData: FriendData[] = Object.values(fofCached);
                             
-                            // Load missing FoF data one at a time
-                            for (const fofId of fofMissing) {
+                            // Batch load all missing FoF data for this friend
+                            if (fofMissing.length > 0) {
                                 const [fofPlayers, fofBans] = await Promise.all([
-                                    getPlayersBatch([fofId]), getBansBatch([fofId]),
+                                    getPlayersBatch(fofMissing), getBansBatch(fofMissing),
                                 ]);
                                 
-                                if (fofPlayers.length > 0) {
-                                    const player = fofPlayers[0];
+                                // Process each friend-of-friend
+                                for (const player of fofPlayers) {
                                     const banInfo = fofBans.find(b => b.SteamId === player.steamid);
                                     const fofFriendData: FriendData = {
                                         player, bans: banInfo || {
