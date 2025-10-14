@@ -19,14 +19,73 @@ class MockSteamApiController {
     private val testSteamId = "76561197960287930"
     private val testVanityName = "gabelogannewell"
 
-    // Mock friends with varying ban statuses
+    // Mock friends with varying ban statuses - expanded for better visualization
     private val mockFriends = listOf(
-        "76561197960265729", // Friend 1 - No bans
+        "76561197960265729", // Friend 1 - No bans, clean player
         "76561197960265730", // Friend 2 - VAC banned
-        "76561197960265731", // Friend 3 - Game banned
+        "76561197960265731", // Friend 3 - Game banned (2 bans)
         "76561197960265732", // Friend 4 - No bans (Gabe_2 - smurf name match)
         "76561197960265733", // Friend 5 - VAC banned
         "76561197960265734", // Friend 6 - No bans (GabeNewell - smurf name match)
+        "76561197960265735", // Friend 7 - No bans
+        "76561197960265736", // Friend 8 - VAC banned
+        "76561197960265737", // Friend 9 - No bans
+        "76561197960265738", // Friend 10 - Game banned (1 ban)
+        "76561197960265739", // Friend 11 - No bans
+        "76561197960265740", // Friend 12 - VAC banned
+        "76561197960265741", // Friend 13 - No bans
+        "76561197960265742", // Friend 14 - No bans
+        "76561197960265743", // Friend 15 - Game banned (1 ban)
+    )
+
+    // Friends of friends - create natural clustering around banned players
+    private val friendsOfFriends = mapOf(
+        // Friend 2 (VAC banned) has several banned friends - cluster of cheaters
+        "76561197960265730" to listOf(
+            "76561197960266001", "76561197960266002", "76561197960266003", 
+            "76561197960266004", "76561197960266005", "76561197960266006",
+            "76561197960266007", "76561197960266008"
+        ),
+        // Friend 5 (VAC banned) - another cluster of problematic accounts
+        "76561197960265733" to listOf(
+            "76561197960266009", "76561197960266010", "76561197960266011",
+            "76561197960266012", "76561197960266013"
+        ),
+        // Friend 8 (VAC banned) - connected to other banned players
+        "76561197960265736" to listOf(
+            "76561197960266014", "76561197960266015", "76561197960266016",
+            "76561197960266017"
+        ),
+        // Friend 12 (VAC banned) - smaller network
+        "76561197960265740" to listOf(
+            "76561197960266018", "76561197960266019", "76561197960266020"
+        ),
+        // Friend 1 (clean) - mostly clean friends
+        "76561197960265729" to listOf(
+            "76561197960266021", "76561197960266022", "76561197960266023",
+            "76561197960266024", "76561197960266025"
+        ),
+        // Friend 4 (smurf, clean) - clean network
+        "76561197960265732" to listOf(
+            "76561197960266026", "76561197960266027", "76561197960266028"
+        ),
+        // Friend 6 (smurf, clean) - clean network
+        "76561197960265734" to listOf(
+            "76561197960266029", "76561197960266030", "76561197960266031"
+        ),
+        // Friend 7 (clean) - mixed network
+        "76561197960265735" to listOf(
+            "76561197960266032", "76561197960266033", "76561197960266034",
+            "76561197960266035"
+        ),
+        // Friend 9 (clean) - clean network
+        "76561197960265737" to listOf(
+            "76561197960266036", "76561197960266037", "76561197960266038"
+        ),
+        // Friend 11 (clean) - clean network
+        "76561197960265739" to listOf(
+            "76561197960266039", "76561197960266040"
+        ),
     )
 
     @GetMapping("/ISteamUser/ResolveVanityURL/v0001/", produces = [MediaType.APPLICATION_JSON_VALUE])
@@ -98,7 +157,29 @@ class MockSteamApiController {
                         }
                     """.trimIndent()
                 }
-                else -> null
+                // Friends of friends
+                else -> {
+                    val fofId = id.toLongOrNull() ?: 0
+                    val baseId = 76561197960266000L
+                    if (fofId >= baseId && fofId < baseId + 100) {
+                        val fofIndex = (fofId - baseId).toInt()
+                        """
+                            {
+                                "steamid": "$id",
+                                "communityvisibilitystate": 3,
+                                "profilestate": 1,
+                                "personaname": "Player ${fofIndex + 1}",
+                                "profileurl": "https://steamcommunity.com/profiles/$id/",
+                                "avatar": "https://avatars.steamstatic.com/fef49e7fa7e1997310d705b2a6158ff8dc1cdfeb.jpg",
+                                "avatarmedium": "https://avatars.steamstatic.com/fef49e7fa7e1997310d705b2a6158ff8dc1cdfeb_medium.jpg",
+                                "avatarfull": "https://avatars.steamstatic.com/fef49e7fa7e1997310d705b2a6158ff8dc1cdfeb_full.jpg",
+                                "personastate": 1,
+                                "timecreated": 1063407589,
+                                "loccountrycode": "US"
+                            }
+                        """.trimIndent()
+                    } else null
+                }
             }
         }
 
@@ -127,7 +208,8 @@ class MockSteamApiController {
                         "EconomyBan": "none"
                     }
                 """.trimIndent()
-                "76561197960265730", "76561197960265733" -> """
+                // VAC banned friends: 2, 5, 8, 12 (indices 1, 4, 7, 11)
+                "76561197960265730", "76561197960265733", "76561197960265736", "76561197960265740" -> """
                     {
                         "SteamId": "$id",
                         "CommunityBanned": false,
@@ -138,6 +220,7 @@ class MockSteamApiController {
                         "EconomyBan": "none"
                     }
                 """.trimIndent()
+                // Game banned friend: 3 (2 bans)
                 "76561197960265731" -> """
                     {
                         "SteamId": "$id",
@@ -149,17 +232,91 @@ class MockSteamApiController {
                         "EconomyBan": "none"
                     }
                 """.trimIndent()
-                else -> """
+                // Game banned friends: 10, 15 (1 ban each)
+                "76561197960265738", "76561197960265743" -> """
                     {
                         "SteamId": "$id",
                         "CommunityBanned": false,
                         "VACBanned": false,
                         "NumberOfVACBans": 0,
-                        "DaysSinceLastBan": 0,
-                        "NumberOfGameBans": 0,
+                        "DaysSinceLastBan": 90,
+                        "NumberOfGameBans": 1,
                         "EconomyBan": "none"
                     }
                 """.trimIndent()
+                // Friends of friends - natural distribution of bans
+                else -> {
+                    val fofId = id.toLongOrNull() ?: 0
+                    val baseId = 76561197960266000L
+                    if (fofId >= baseId && fofId < baseId + 100) {
+                        val fofIndex = (fofId - baseId).toInt()
+                        // Friends of VAC banned players have higher ban rates (clustering)
+                        // 001-008: Friend 2's network (4 VAC, 2 game, 2 clean)
+                        // 009-013: Friend 5's network (3 VAC, 1 game, 1 clean)
+                        // 014-017: Friend 8's network (2 VAC, 1 game, 1 clean)
+                        // 018-020: Friend 12's network (1 VAC, 1 game, 1 clean)
+                        // 021+: Mostly clean players
+                        when (fofIndex) {
+                            0, 2, 4, 6 -> """
+                                {
+                                    "SteamId": "$id",
+                                    "CommunityBanned": false,
+                                    "VACBanned": true,
+                                    "NumberOfVACBans": 1,
+                                    "DaysSinceLastBan": 200,
+                                    "NumberOfGameBans": 0,
+                                    "EconomyBan": "none"
+                                }
+                            """.trimIndent()
+                            1, 5, 9, 12, 15, 19 -> """
+                                {
+                                    "SteamId": "$id",
+                                    "CommunityBanned": false,
+                                    "VACBanned": false,
+                                    "NumberOfVACBans": 0,
+                                    "DaysSinceLastBan": 150,
+                                    "NumberOfGameBans": 1,
+                                    "EconomyBan": "none"
+                                }
+                            """.trimIndent()
+                            8, 10, 14, 18 -> """
+                                {
+                                    "SteamId": "$id",
+                                    "CommunityBanned": false,
+                                    "VACBanned": true,
+                                    "NumberOfVACBans": 2,
+                                    "DaysSinceLastBan": 400,
+                                    "NumberOfGameBans": 0,
+                                    "EconomyBan": "none"
+                                }
+                            """.trimIndent()
+                            else -> """
+                                {
+                                    "SteamId": "$id",
+                                    "CommunityBanned": false,
+                                    "VACBanned": false,
+                                    "NumberOfVACBans": 0,
+                                    "DaysSinceLastBan": 0,
+                                    "NumberOfGameBans": 0,
+                                    "EconomyBan": "none"
+                                }
+                            """.trimIndent()
+                        }
+                    } else {
+                        // Default clean profile for unknown IDs
+                        """
+                            {
+                                "SteamId": "$id",
+                                "CommunityBanned": false,
+                                "VACBanned": false,
+                                "NumberOfVACBans": 0,
+                                "DaysSinceLastBan": 0,
+                                "NumberOfGameBans": 0,
+                                "EconomyBan": "none"
+                            }
+                        """.trimIndent()
+                    }
+                }
             }
         }
 
@@ -178,6 +335,27 @@ class MockSteamApiController {
         return if (steamid == testSteamId) {
             val friends = mockFriends.mapIndexed { index, friendId ->
                 val timestamp = 1577836800 + (index * 86400) // Starting from 2020-01-01
+                """
+                    {
+                        "steamid": "$friendId",
+                        "relationship": "friend",
+                        "friend_since": $timestamp
+                    }
+                """.trimIndent()
+            }
+
+            ResponseEntity.ok("""
+                {
+                    "friendslist": {
+                        "friends": [${friends.joinToString(",")}]
+                    }
+                }
+            """.trimIndent())
+        } else if (steamid in mockFriends) {
+            // Return friends of friends for mock friends
+            val fofList = friendsOfFriends[steamid] ?: emptyList()
+            val friends = fofList.mapIndexed { index, friendId ->
+                val timestamp = 1577836800 + (index * 86400)
                 """
                     {
                         "steamid": "$friendId",
