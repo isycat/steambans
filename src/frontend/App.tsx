@@ -2,6 +2,7 @@ import {useState, useEffect} from 'react';
 import Header from './components/Header';
 import SearchForm from './components/SearchForm';
 import ProfileSection from './components/ProfileSection';
+import NetworkPage from './pages/NetworkPage';
 import {useTheme} from './components/ThemeProvider';
 import type {ProfileSummary, FriendData} from './types/steam';
 
@@ -14,6 +15,9 @@ function App() {
     const [profileSummary, setProfileSummary] = useState<ProfileSummary | null>(null);
     const [friends, setFriends] = useState<FriendData[]>([]);
     const [isLoading, setIsLoading] = useState(false);
+
+    // Check if we're on the network page
+    const isNetworkPage = window.location.pathname.startsWith('/network/');
 
     useEffect(() => {
         // Apply theme to document element
@@ -37,6 +41,11 @@ function App() {
             console.warn('Could not update URL:', e);
         }
     };
+
+    // If we're on the network page, render that instead
+    if (isNetworkPage) {
+        return <NetworkPage />;
+    }
 
     return (
         <div className="page-container">
