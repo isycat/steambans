@@ -51,6 +51,7 @@ function NetworkPage() {
     const [profileSummary, setProfileSummary] = useState<ProfileSummary | null>(null);
     const [friends, setFriends] = useState<FriendData[]>([]);
     const [friendsOfFriends, setFriendsOfFriends] = useState<Map<SteamID64, FriendData[]>>(new Map());
+    const [friendCounts, setFriendCounts] = useState<Map<SteamID64, number>>(new Map());
 
     useEffect(() => {
         const loadNetworkData = async () => {
@@ -113,6 +114,11 @@ function NetworkPage() {
                 const friendsList = await getFriendsList(steamId);
                 const friendIds = friendsList.map(f => f.steamid);
 
+                // Store root's friend count
+                const counts = new Map<SteamID64, number>();
+                counts.set(steamId, friendIds.length);
+                setFriendCounts(new Map(counts));
+
                 // Use cache to get friends data
                 const {cached, missing} = getCachedFriends(friendIds);
                 
@@ -163,14 +169,19 @@ function NetworkPage() {
                     }
                 }
 
+                // Ensure all friends are rendered before loading friends-of-friends
+                // by adding a small delay after completing friend loading
+                setLoadingStatus('All friends loaded, preparing to load friend networks...');
+                await delay(500);
+
                 setLoadingStatus('Loading friends of friends...');
 
                 // Load friends of friends one at a time per friend (breadth-first)
                 const fofMap = new Map<SteamID64, FriendData[]>();
                 let processedCount = 0;
                 
-                // Calculate scaled delay for friends of friends based on friend count
-                const fofDelay = calculateScaledDelay(friendIds.length);
+                // Use smaller delay for friends of friends (25ms)
+                const fofDelay = 25;
                 
                 for (const friendId of friendIds) {
                     processedCount++;
@@ -180,6 +191,9 @@ function NetworkPage() {
                         // Load this friend's friend list
                         const fofList = await getFriendsList(friendId);
                         const fofIds = fofList.map(f => f.steamid);
+                        
+                        // Store friend count for this friend
+                        counts.set(friendId, fofIds.length);
                         
                         if (fofIds.length > 0) {
                             // Use cache for friends of friends
@@ -214,8 +228,9 @@ function NetworkPage() {
                             // Add to map
                             fofMap.set(friendId, fofData);
                             
-                            // Update state to trigger graph update after each friend's network with delay
+                            // Update state to trigger graph update after each friend's network with smaller delay
                             setFriendsOfFriends(new Map(fofMap));
+                            setFriendCounts(new Map(counts));
                             await delay(fofDelay);
                         }
                     } catch (err) {
@@ -303,6 +318,7 @@ function NetworkPage() {
                 mainProfile={profileSummary}
                 friends={friends}
                 friendsOfFriends={friendsOfFriends}
+                friendCounts={friendCounts}
                 onClose={handleClose}
             />
             {loadingStatus !== 'Network loaded!' && (

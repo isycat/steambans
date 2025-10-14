@@ -8,6 +8,10 @@ import type {FriendData, ProfileSummary, SteamID64} from '../types/steam';
 
 const TRANSITION_DURATION = 300;
 
+// Toggle to render pure leaf friend-of-friend nodes (depth 2 nodes with only 1 connection)
+// Set to false to hide leaf FoF nodes for a cleaner graph
+const RENDER_LEAF_FOF_NODES = true;
+
 interface NetworkNode extends d3Force.SimulationNodeDatum {
     id: SteamID64;
     name: string;
@@ -17,6 +21,7 @@ interface NetworkNode extends d3Force.SimulationNodeDatum {
     isCenter: boolean;
     depth: number; // 0 = root, 1 = friend, 2 = friend of friend
     mutualFriendsCount: number; // number of mutual friends with root
+    totalFriendCount: number; // total number of friends this user has
 }
 
 interface NetworkLink extends d3Force.SimulationLinkDatum<NetworkNode> {
@@ -28,10 +33,11 @@ interface NetworkGraphProps {
     mainProfile: ProfileSummary;
     friends: FriendData[];
     friendsOfFriends: Map<SteamID64, FriendData[]>;
+    friendCounts: Map<SteamID64, number>; // Map of steamId to total friend count
     onClose: () => void;
 }
 
-function NetworkGraph({mainProfile, friends, friendsOfFriends, onClose}: NetworkGraphProps) {
+function NetworkGraph({mainProfile, friends, friendsOfFriends, friendCounts, onClose}: NetworkGraphProps) {
     const svgRef = useRef<SVGSVGElement>(null);
     const tooltipRef = useRef<HTMLDivElement>(null);
     const simulationRef = useRef<d3Force.Simulation<NetworkNode, NetworkLink> | null>(null);
@@ -116,6 +122,7 @@ function NetworkGraph({mainProfile, friends, friendsOfFriends, onClose}: Network
                 isCenter: data.isCenter || false,
                 depth: data.depth || 0,
                 mutualFriendsCount: data.mutualFriendsCount || 0,
+                totalFriendCount: data.totalFriendCount || 0,
                 // Preserve existing position if node already exists
                 x: existingNode?.x,
                 y: existingNode?.y,
@@ -145,6 +152,7 @@ function NetworkGraph({mainProfile, friends, friendsOfFriends, onClose}: Network
             isCenter: true,
             depth: 0,
             mutualFriendsCount: 0,
+            totalFriendCount: friendCounts.get(mainProfile.id64) || friends.length,
         });
         nodes.push(centerNode);
         nodeMap.set(mainProfile.id64, centerNode);
@@ -159,6 +167,7 @@ function NetworkGraph({mainProfile, friends, friendsOfFriends, onClose}: Network
                 isCenter: false,
                 depth: 1,
                 mutualFriendsCount: 0,
+                totalFriendCount: friendCounts.get(friend.player.steamid) || 0,
             });
             nodes.push(node);
             nodeMap.set(friend.player.steamid, node);
@@ -183,6 +192,7 @@ function NetworkGraph({mainProfile, friends, friendsOfFriends, onClose}: Network
                         isCenter: false,
                         depth: 2,
                         mutualFriendsCount: 0,
+                        totalFriendCount: friendCounts.get(fof.player.steamid) || 0,
                     });
                     nodes.push(node);
                     nodeMap.set(fof.player.steamid, node);
@@ -218,10 +228,51 @@ function NetworkGraph({mainProfile, friends, friendsOfFriends, onClose}: Network
             }
         });
 
+        // Filter out pure leaf FoF nodes if toggle is disabled
+        // A pure leaf FoF is a depth-2 node with only 1 connection (unless connected to root)
+        let filteredNodes = nodes;
+        let filteredLinks = links;
+        if (!RENDER_LEAF_FOF_NODES) {
+            const leafFoFIds = new Set<SteamID64>();
+            
+            // Identify leaf FoF nodes
+            nodes.forEach(node => {
+                if (node.depth === 2) {
+                    // Count connections to this node
+                    let connectionCount = 0;
+                    let connectedToRoot = false;
+                    
+                    links.forEach(link => {
+                        const source = link.source as NetworkNode;
+                        const target = link.target as NetworkNode;
+                        if (target.id === node.id || source.id === node.id) {
+                            connectionCount++;
+                            if (source.isCenter || target.isCenter) {
+                                connectedToRoot = true;
+                            }
+                        }
+                    });
+                    
+                    // Mark as leaf if only 1 connection and not connected to root
+                    if (connectionCount === 1 && !connectedToRoot) {
+                        leafFoFIds.add(node.id);
+                    }
+                }
+            });
+            
+            // Filter out leaf FoF nodes
+            filteredNodes = nodes.filter(node => !leafFoFIds.has(node.id));
+            filteredLinks = links.filter(link => {
+                const source = link.source as NetworkNode;
+                const target = link.target as NetworkNode;
+                return !leafFoFIds.has(source.id) && !leafFoFIds.has(target.id);
+            });
+        }
+
         // Update links using data join
         const link = g.select('.links-layer')
             .selectAll<SVGLineElement, NetworkLink>('line')
-            .data(links, (d: NetworkLink) => {
+            .data(filteredLinks, (d: NetworkLink) => {
                 const source = d.source as NetworkNode;
                 const target = d.target as NetworkNode;
                 return `${source.id}-${target.id}`;
@@ -237,7 +288,7 @@ function NetworkGraph({mainProfile, friends, friendsOfFriends, onClose}: Network
             );
 
         // Sort nodes by priority (lower priority = render first = below)
-        const sortedNodes = [...nodes].sort((a, b) => {
+        const sortedNodes = [...filteredNodes].sort((a, b) => {
             if (a.depth !== b.depth) return b.depth - a.depth;
             const aBanned = a.vacBanned || a.gameBans > 0;
             const bBanned = b.vacBanned || b.gameBans > 0;
@@ -245,6 +296,24 @@ function NetworkGraph({mainProfile, friends, friendsOfFriends, onClose}: Network
             return a.friendBanCount - b.friendBanCount;
         });
         const opacityMult = (d: number) => Math.log10(-d / 2.5 + 1) + 1;
+        
+        // Helper function to calculate node size based on friend count
+        const calculateNodeSize = (d: NetworkNode): number => {
+            if (d.isCenter) {
+                // Root node is arbitrarily large
+                return 50;
+            }
+            
+            // Size based entirely on friend count (logarithmic scale for better distribution)
+            // Base size + logarithmic scaling of friend count
+            const baseSize = 5;
+            const friendCountBoost = d.totalFriendCount > 0 
+                ? Math.log10(d.totalFriendCount + 1) * 8 
+                : 0;
+            
+            return baseSize + friendCountBoost;
+        };
+        
         // Update nodes using data join
         const node = g.select('.nodes-layer')
             .selectAll<SVGCircleElement, NetworkNode>('circle')
@@ -257,28 +326,12 @@ function NetworkGraph({mainProfile, friends, friendsOfFriends, onClose}: Network
                         .attr('r', 0) // Start with 0 radius for animation
                         .transition()
                         .duration(TRANSITION_DURATION)
-                        .attr('r', (d: NetworkNode) => {
-                            let baseSize;
-                            if (d.depth === 0) baseSize = 20;
-                            else if (d.depth === 1) baseSize = 10;
-                            else baseSize = 6;
-                            const banBoost = (d.vacBanned || d.gameBans > 0) ? 4 : 0;
-                            const friendBanBoost = d.depth <= 1 ? d.friendBanCount * 0.4 : 0;
-                            return baseSize + banBoost + friendBanBoost;
-                        })
+                        .attr('r', calculateNodeSize)
                     ),
                 update => update
                     .transition()
                     .duration(TRANSITION_DURATION)
-                    .attr('r', (d: NetworkNode) => {
-                        let baseSize;
-                        if (d.depth === 0) baseSize = 20;
-                        else if (d.depth === 1) baseSize = 10;
-                        else baseSize = 6;
-                        const banBoost = (d.vacBanned || d.gameBans > 0) ? 4 : 0;
-                        const friendBanBoost = d.depth <= 1 ? d.friendBanCount * 0.4 : 0;
-                        return baseSize + banBoost + friendBanBoost;
-                    }),
+                    .attr('r', calculateNodeSize),
                 exit => exit
                     .transition()
                     .duration(TRANSITION_DURATION)
@@ -313,11 +366,12 @@ function NetworkGraph({mainProfile, friends, friendsOfFriends, onClose}: Network
                 const banStatus = d.vacBanned ? 'VAC Banned' : d.gameBans > 0 ? `${d.gameBans} Game Ban(s)` : 'No Bans';
                 const friendInfo = d.friendBanCount > 0 ? `${d.friendBanCount} friends with bans` : 'No banned friends';
                 const depthLabel = d.depth === 0 ? 'Root' : d.depth === 1 ? 'Friend' : 'Friend of Friend';
+                const totalFriendsInfo = `Total Friends: ${d.totalFriendCount}`;
                 setTooltip({
                     visible: true,
                     x: event.pageX,
                     y: event.pageY,
-                    content: `${d.name}\n${banStatus}\n${friendInfo}\nDepth: ${depthLabel}`,
+                    content: `${d.name}\n${banStatus}\n${friendInfo}\n${totalFriendsInfo}\nDepth: ${depthLabel}`,
                 });
                 d3Selection.select(this).attr('stroke-width', d.isCenter ? 4 : 3);
 
@@ -345,32 +399,36 @@ function NetworkGraph({mainProfile, friends, friendsOfFriends, onClose}: Network
 
         // Update or create simulation
         if (!simulationRef.current) {
-            simulationRef.current = d3Force.forceSimulation(nodes)
-                .force('link', d3Force.forceLink<NetworkNode, NetworkLink>(links)
+            simulationRef.current = d3Force.forceSimulation(filteredNodes)
+                .force('link', d3Force.forceLink<NetworkNode, NetworkLink>(filteredLinks)
                     .id(d => d.id)
                     .distance(d => {
                         const source = d.source as NetworkNode;
-                        return source.isCenter ? 80 : 60;
+                        const target = d.target as NetworkNode;
+                        
+                        if (source.isCenter) {
+                            // Distance from root based on mutual friends (capped at 5)
+                            const mutualCount = Math.min(target.mutualFriendsCount, 5);
+                            // More mutual friends = closer (shorter distance)
+                            // 5+ friends = 60, 0 friends = 120
+                            return 120 - (mutualCount * 12);
+                        }
+                        return 60;
                     })
                 )
                 .force('charge', d3Force.forceManyBody().strength(-100))
                 .force('center', d3Force.forceCenter(width / 2, height / 2))
                 .force('collision', d3Force.forceCollide<NetworkNode>().radius((d: NetworkNode) => {
-                    let baseSize;
-                    if (d.depth === 0) baseSize = 20;
-                    else if (d.depth === 1) baseSize = 10;
-                    else baseSize = 6;
-                    const banBoost = (d.vacBanned || d.gameBans > 0) ? 4 : 0;
-                    const friendBanBoost = d.depth <= 1 ? d.friendBanCount * 0.4 : 0;
-                    return baseSize + banBoost + friendBanBoost + 2;
+                    return calculateNodeSize(d) + 2;
                 }))
                 .force('radial', d3Force.forceRadial<NetworkNode>(
                     d => {
                         if (d.depth === 0) return 0;
                         if (d.depth === 1) return 150;
-                        const maxMutual = Math.max(...nodes.filter(n => n.depth === 2).map(n => n.mutualFriendsCount), 1);
-                        const mutualRatio = d.mutualFriendsCount / maxMutual;
-                        return 250 - (mutualRatio * 80);
+                        // For depth 2, distance based on mutual friends (capped at 5)
+                        const mutualCount = Math.min(d.mutualFriendsCount, 5);
+                        // More mutual friends = closer. 5+ friends = 200, fewer = further away up to 280
+                        return 200 + ((5 - mutualCount) * 16);
                     },
                     width / 2,
                     height / 2
@@ -378,12 +436,20 @@ function NetworkGraph({mainProfile, friends, friendsOfFriends, onClose}: Network
         } else {
             // Update existing simulation with new data
             const simulation = simulationRef.current;
-            simulation.nodes(nodes);
-            simulation.force('link', d3Force.forceLink<NetworkNode, NetworkLink>(links)
+            simulation.nodes(filteredNodes);
+            simulation.force('link', d3Force.forceLink<NetworkNode, NetworkLink>(filteredLinks)
                 .id(d => d.id)
                 .distance(d => {
                     const source = d.source as NetworkNode;
-                    return source.isCenter ? 80 : 60;
+                    const target = d.target as NetworkNode;
+                    
+                    if (source.isCenter) {
+                        // Distance from root based on mutual friends (capped at 5)
+                        const mutualCount = Math.min(target.mutualFriendsCount, 5);
+                        // More mutual friends = closer (shorter distance)
+                        return 120 - (mutualCount * 12);
+                    }
+                    return 60;
                 })
             );
             simulation.alpha(0.3).restart();
@@ -435,7 +501,7 @@ function NetworkGraph({mainProfile, friends, friendsOfFriends, onClose}: Network
         return () => {
             // Don't stop simulation on cleanup, let it keep running
         };
-    }, [mainProfile, friends, friendsOfFriends, dimensions, setTooltip]);
+    }, [mainProfile, friends, friendsOfFriends, friendCounts, dimensions, setTooltip]);
 
     return (
         <div className="fixed inset-0 z-50 bg-gray-50 dark:bg-gray-950">
@@ -475,7 +541,7 @@ function NetworkGraph({mainProfile, friends, friendsOfFriends, onClose}: Network
                         <span className="text-gray-700 dark:text-gray-300">No Bans</span>
                     </div>
                     <div className="text-xs text-gray-500 dark:text-gray-400 mt-2 pt-1.5 border-t border-gray-200 dark:border-gray-700">
-                        Size = depth + bans + friend bans
+                        Size = total friend count
                     </div>
                 </div>
             </div>
