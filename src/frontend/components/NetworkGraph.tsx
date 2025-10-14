@@ -229,7 +229,7 @@ function NetworkGraph({mainProfile, friends, friendsOfFriends, friendCounts, onC
         });
 
         // Filter out pure leaf FoF nodes if toggle is disabled
-        // A pure leaf FoF is a depth-2 node with only 1 connection (unless connected to root)
+        // A pure leaf FoF is a depth-2 node with only 1 connection (unless connected to root or has bans)
         let filteredNodes = nodes;
         let filteredLinks = links;
         if (!RENDER_LEAF_FOF_NODES) {
@@ -253,8 +253,9 @@ function NetworkGraph({mainProfile, friends, friendsOfFriends, friendCounts, onC
                         }
                     });
                     
-                    // Mark as leaf if only 1 connection and not connected to root
-                    if (connectionCount === 1 && !connectedToRoot) {
+                    // Mark as leaf if only 1 connection, not connected to root, AND no bans
+                    const hasBans = node.vacBanned || node.gameBans > 0;
+                    if (connectionCount === 1 && !connectedToRoot && !hasBans) {
                         leafFoFIds.add(node.id);
                     }
                 }
@@ -416,7 +417,7 @@ function NetworkGraph({mainProfile, friends, friendsOfFriends, friendCounts, onC
                         return 60;
                     })
                 )
-                .force('charge', d3Force.forceManyBody().strength(-100))
+                .force('charge', d3Force.forceManyBody().strength(-150))
                 .force('center', d3Force.forceCenter(width / 2, height / 2))
                 .force('collision', d3Force.forceCollide<NetworkNode>().radius((d: NetworkNode) => {
                     return calculateNodeSize(d) + 2;
@@ -432,7 +433,7 @@ function NetworkGraph({mainProfile, friends, friendsOfFriends, friendCounts, onC
                     },
                     width / 2,
                     height / 2
-                ).strength(d => d.depth === 2 ? 0.3 : 0.1));
+                ).strength(d => d.depth === 2 ? 0.8 : 0.5));
         } else {
             // Update existing simulation with new data
             const simulation = simulationRef.current;
@@ -452,6 +453,17 @@ function NetworkGraph({mainProfile, friends, friendsOfFriends, friendCounts, onC
                     return 60;
                 })
             );
+            // Update radial force with stronger strength
+            simulation.force('radial', d3Force.forceRadial<NetworkNode>(
+                d => {
+                    if (d.depth === 0) return 0;
+                    if (d.depth === 1) return 150;
+                    const mutualCount = Math.min(d.mutualFriendsCount, 5);
+                    return 200 + ((5 - mutualCount) * 16);
+                },
+                width / 2,
+                height / 2
+            ).strength(d => d.depth === 2 ? 0.8 : 0.5));
             simulation.alpha(0.3).restart();
         }
 
