@@ -190,7 +190,6 @@ function NetworkGraph({mainProfile, friends, friendsOfFriends, onClose}: Network
             // Then by friend ban count (more banned friends = higher priority)
             return a.friendBanCount - b.friendBanCount;
         });
-        const opacityMult = (d: number) => Math.log10(-d / 2.5 + 1) + 1;
 
         // Create nodes with sorted order for z-index
         const node = g.append('g')
@@ -202,7 +201,7 @@ function NetworkGraph({mainProfile, friends, friendsOfFriends, onClose}: Network
             .attr('r', d => {
                 // Base size by depth
                 let baseSize;
-                if (d.depth === 0) baseSize = 50; // root - much larger
+                if (d.depth === 0) baseSize = 20; // root - much larger
                 else if (d.depth === 1) baseSize = 10; // friends - medium
                 else baseSize = 6; // friends of friends - smaller
                 
@@ -218,7 +217,7 @@ function NetworkGraph({mainProfile, friends, friendsOfFriends, onClose}: Network
                 if (d.isCenter) return '#fff'; // Root node: solid white
                 if (d.vacBanned) return 'rgba(244, 63, 94, 0.8)'; // rose-500 with opacity
                 if (d.gameBans > 0) return 'rgba(245, 158, 11, 0.8)'; // amber-500 with opacity
-                return `rgba(16, 185, 129, ${opacityMult(d.depth)})`; // emerald-500 with much lower opacity for non-banned
+                return 'rgba(16, 185, 129, 0.15)'; // emerald-500 with much lower opacity for non-banned
             })
             .attr('fill-opacity', d => {
                 if (d.isCenter) return 1.0; // Root: fully opaque
@@ -229,7 +228,7 @@ function NetworkGraph({mainProfile, friends, friendsOfFriends, onClose}: Network
                 if (d.vacBanned) return '#fda4af'; // rose-300
                 if (d.gameBans > 0) return '#fcd34d'; // amber-300
                 if (d.isCenter) return '#6ee7b7'; // emerald-300 - colored border for root
-                return `rgba(110, 231, 183, ${opacityMult(d.depth)})`; // emerald-300 with low opacity for non-banned
+                return 'rgba(110, 231, 183, 0.3)'; // emerald-300 with low opacity for non-banned
             })
             .attr('stroke-width', d => {
                 if (d.isCenter) return 3;
@@ -387,7 +386,7 @@ function NetworkGraph({mainProfile, friends, friendsOfFriends, onClose}: Network
                         <span className="text-gray-700 dark:text-gray-300">Game Banned</span>
                     </div>
                     <div className="flex items-center gap-2">
-                        <div className="w-3 h-3 rounded-full bg-emerald-500 ring-2 ring-emerald-300" style={{opacity: 0.55}}></div>
+                        <div className="w-3 h-3 rounded-full bg-emerald-500 ring-2 ring-emerald-300" style={{opacity: 0.15}}></div>
                         <span className="text-gray-700 dark:text-gray-300">No Bans</span>
                     </div>
                     <div className="text-xs text-gray-500 dark:text-gray-400 mt-2 pt-1.5 border-t border-gray-200 dark:border-gray-700">
