@@ -33,11 +33,11 @@ const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 const calculateScaledDelay = (count: number): number => {
     if (count <= 0) return 0;
     
-    // For small counts (1-10), use 100ms per item
-    if (count <= 10) return 100;
+    // For small counts (1-10), use 200ms per item
+    if (count <= 10) return 200;
     
-    // For medium counts (11-100), keep at 100ms per item
-    if (count <= 100) return 100;
+    // For medium counts (11-50), keep at 200ms per item
+    if (count <= 30) return 200;
     
     // For large counts (100+), scale down to keep total time around 10 seconds
     // This gives ~50ms per item for 200 items
