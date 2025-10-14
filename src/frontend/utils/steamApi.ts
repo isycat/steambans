@@ -132,6 +132,9 @@ export async function getFriendsList(steamId64: SteamID64): Promise<Friend[]> {
 
         if (!res.ok) {
             if (res.status === 401) {
+                // Cache empty friends list for private profiles to avoid repeated 401s
+                const emptyList: Friend[] = [];
+                setCachedFriendsList(steamId64, emptyList);
                 throw new Error('Friends list is private');
             }
             throw new Error(`Failed to fetch friends list: ${res.statusText}`);
