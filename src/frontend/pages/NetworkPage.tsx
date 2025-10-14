@@ -11,6 +11,7 @@ import {
     getFriendsOfFriends
 } from '../utils/steamApi';
 import {SteamID64 as toSteamID64, BanCount as toBanCount, Days as toDays} from '../types/steam';
+import {getFriends as getCachedFriends, setFriend as setCachedFriend} from '../utils/cache';
 
 function NetworkPage() {
     const [isLoading, setIsLoading] = useState(true);
@@ -59,24 +60,32 @@ function NetworkPage() {
                 const friendsList = await getFriendsList(steamId);
                 const friendIds = friendsList.map(f => f.steamid);
 
-                const [friendPlayers, friendBans] = await Promise.all([
-                    getPlayersBatch(friendIds), getBansBatch(friendIds),
-                ]);
+                // Use cache to get friends data
+                const {cached, missing} = getCachedFriends(friendIds);
+                const friendsData: FriendData[] = Object.values(cached);
 
-                const friendsData: FriendData[] = friendPlayers.map(player => {
-                    const banInfo = friendBans.find(b => b.SteamId === player.steamid);
-                    return {
-                        player, bans: banInfo || {
-                            SteamId: player.steamid,
-                            CommunityBanned: false,
-                            VACBanned: false,
-                            NumberOfVACBans: toBanCount(0),
-                            DaysSinceLastBan: toDays(0),
-                            NumberOfGameBans: toBanCount(0),
-                            EconomyBan: 'none',
-                        },
-                    };
-                });
+                if (missing.length > 0) {
+                    const [friendPlayers, friendBans] = await Promise.all([
+                        getPlayersBatch(missing), getBansBatch(missing),
+                    ]);
+
+                    friendPlayers.forEach(player => {
+                        const banInfo = friendBans.find(b => b.SteamId === player.steamid);
+                        const friendData: FriendData = {
+                            player, bans: banInfo || {
+                                SteamId: player.steamid,
+                                CommunityBanned: false,
+                                VACBanned: false,
+                                NumberOfVACBans: toBanCount(0),
+                                DaysSinceLastBan: toDays(0),
+                                NumberOfGameBans: toBanCount(0),
+                                EconomyBan: 'none',
+                            },
+                        };
+                        friendsData.push(friendData);
+                        setCachedFriend(player.steamid, friendData);
+                    });
+                }
 
                 setFriends(friendsData);
 
@@ -113,8 +122,8 @@ function NetworkPage() {
 
     if (isLoading) {
         return (
-            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50">
-                <div className="bg-white dark:bg-gray-900 rounded-2xl shadow-2xl p-8">
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-gray-50 dark:bg-gray-950">
+                <div className="card p-8">
                     <div className="flex flex-col items-center gap-4">
                         <div className="spinner"></div>
                         <p className="text-lg">Loading network data...</p>
@@ -126,8 +135,8 @@ function NetworkPage() {
 
     if (error) {
         return (
-            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50">
-                <div className="bg-white dark:bg-gray-900 rounded-2xl shadow-2xl p-8 max-w-md">
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-gray-50 dark:bg-gray-950">
+                <div className="card p-8 max-w-md">
                     <h2 className="text-xl font-semibold mb-4 text-red-600 dark:text-red-400">Error</h2>
                     <p className="mb-4">{error}</p>
                     <button
@@ -143,8 +152,8 @@ function NetworkPage() {
 
     if (!profileSummary || friends.length === 0) {
         return (
-            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50">
-                <div className="bg-white dark:bg-gray-900 rounded-2xl shadow-2xl p-8 max-w-md">
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-gray-50 dark:bg-gray-950">
+                <div className="card p-8 max-w-md">
                     <h2 className="text-xl font-semibold mb-4">No Data</h2>
                     <p className="mb-4">No friends data available for this profile.</p>
                     <button
