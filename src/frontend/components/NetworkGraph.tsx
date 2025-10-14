@@ -6,6 +6,8 @@ import * as d3Drag from 'd3-drag';
 import 'd3-transition'; // Enable transition methods on selections
 import type {FriendData, ProfileSummary, SteamID64} from '../types/steam';
 
+const TRANSITION_DURATION = 300;
+
 interface NetworkNode extends d3Force.SimulationNodeDatum {
     id: SteamID64;
     name: string;
@@ -69,13 +71,13 @@ function NetworkGraph({mainProfile, friends, friendsOfFriends, onClose}: Network
 
         const {width, height} = dimensions;
         const svg = d3Selection.select(svgRef.current);
-        
+
         // Initialize SVG structure only once
         if (!gRef.current) {
             svg.selectAll('*').remove();
             const g = svg.append('g');
             gRef.current = g;
-            
+
             // Create zoom behavior
             const zoom = d3Zoom.zoom<SVGSVGElement, unknown>()
                 .scaleExtent([0.1, 4])
@@ -83,12 +85,12 @@ function NetworkGraph({mainProfile, friends, friendsOfFriends, onClose}: Network
                     g.attr('transform', event.transform);
                 });
             svg.call(zoom);
-            
+
             // Create link and node groups
             g.append('g').attr('class', 'links-layer');
             g.append('g').attr('class', 'nodes-layer');
         }
-        
+
         const g = gRef.current;
 
         // Create nodes and links
@@ -122,7 +124,7 @@ function NetworkGraph({mainProfile, friends, friendsOfFriends, onClose}: Network
                 fx: existingNode?.fx,
                 fy: existingNode?.fy,
             };
-            
+
             // For center node, always fix position
             if (data.isCenter) {
                 node.x = width / 2;
@@ -130,7 +132,7 @@ function NetworkGraph({mainProfile, friends, friendsOfFriends, onClose}: Network
                 node.fx = width / 2;
                 node.fy = height / 2;
             }
-            
+
             return node;
         };
 
@@ -207,7 +209,7 @@ function NetworkGraph({mainProfile, friends, friendsOfFriends, onClose}: Network
                 links.forEach(link => {
                     const source = link.source as NetworkNode;
                     const target = link.target as NetworkNode;
-                    if ((target.id === node.id && source.depth === 1) || 
+                    if ((target.id === node.id && source.depth === 1) ||
                         (source.id === node.id && target.depth === 1)) {
                         count++;
                     }
@@ -254,7 +256,7 @@ function NetworkGraph({mainProfile, friends, friendsOfFriends, onClose}: Network
                     .call(enter => enter
                         .attr('r', 0) // Start with 0 radius for animation
                         .transition()
-                        .duration(300)
+                        .duration(TRANSITION_DURATION)
                         .attr('r', (d: NetworkNode) => {
                             let baseSize;
                             if (d.depth === 0) baseSize = 20;
@@ -267,7 +269,7 @@ function NetworkGraph({mainProfile, friends, friendsOfFriends, onClose}: Network
                     ),
                 update => update
                     .transition()
-                    .duration(300)
+                    .duration(TRANSITION_DURATION)
                     .attr('r', (d: NetworkNode) => {
                         let baseSize;
                         if (d.depth === 0) baseSize = 20;
@@ -279,7 +281,7 @@ function NetworkGraph({mainProfile, friends, friendsOfFriends, onClose}: Network
                     }),
                 exit => exit
                     .transition()
-                    .duration(300)
+                    .duration(TRANSITION_DURATION)
                     .attr('r', 0)
                     .remove()
             )
@@ -318,7 +320,7 @@ function NetworkGraph({mainProfile, friends, friendsOfFriends, onClose}: Network
                     content: `${d.name}\n${banStatus}\n${friendInfo}\nDepth: ${depthLabel}`,
                 });
                 d3Selection.select(this).attr('stroke-width', d.isCenter ? 4 : 3);
-                
+
                 link.attr('stroke-opacity', (l: NetworkLink) => {
                     const source = l.source as NetworkNode;
                     const target = l.target as NetworkNode;
@@ -333,7 +335,7 @@ function NetworkGraph({mainProfile, friends, friendsOfFriends, onClose}: Network
             .on('mouseout', function(_, d) {
                 setTooltip({visible: false, x: 0, y: 0, content: ''});
                 d3Selection.select(this).attr('stroke-width', d.isCenter ? 3 : (d.vacBanned || d.gameBans > 0) ? 2 : 1.5);
-                
+
                 link.attr('stroke-opacity', 0.3)
                     .attr('stroke-width', 1);
             })
