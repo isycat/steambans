@@ -1,11 +1,11 @@
 package com.isycat.steambans.controller
 
+import com.isycat.steambans.service.SteamApiService
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.*
-import org.springframework.web.client.RestTemplate
 import org.springframework.web.client.HttpClientErrorException
 import org.springframework.web.client.HttpServerErrorException
 import org.springframework.web.util.UriComponentsBuilder
@@ -14,11 +14,11 @@ import org.springframework.web.util.UriComponentsBuilder
 @RequestMapping("/steamapi")
 @org.springframework.context.annotation.Profile("!test & !mock")
 class SteamApiProxyController(
-    @Value("\${steam.api.key}") private val steamApiKey: String
+    @Value("\${steam.api.key}") private val steamApiKey: String,
+    private val steamApiService: SteamApiService
 ) {
     private val logger = LoggerFactory.getLogger(SteamApiProxyController::class.java)
 
-    private val restTemplate = RestTemplate()
     private val steamApiBase = "https://api.steampowered.com"
 
     @GetMapping("/**")
@@ -40,11 +40,8 @@ class SteamApiProxyController(
         val url = uriBuilder.toUriString()
 
         return try {
-            val response = restTemplate.getForEntity(url, String::class.java)
-            ResponseEntity
-                .status(response.statusCode)
-                .headers(response.headers)
-                .body(response.body)
+            // Use service with automatic retry on 429
+            steamApiService.callSteamApi(url)
         } catch (e: HttpClientErrorException) {
             ResponseEntity
                 .status(e.statusCode)
