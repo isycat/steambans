@@ -7,14 +7,14 @@ import {
     getFriendsList,
     getPlayersBatch,
     getBansBatch,
-    getCS2Playtime,
-    getFriendsOfFriends
+    getCS2Playtime
 } from '../utils/steamApi';
 import {SteamID64 as toSteamID64, BanCount as toBanCount, Days as toDays} from '../types/steam';
 import {getFriends as getCachedFriends, setFriend as setCachedFriend} from '../utils/cache';
 
 function NetworkPage() {
     const [isLoading, setIsLoading] = useState(true);
+    const [loadingStatus, setLoadingStatus] = useState('Initializing...');
     const [error, setError] = useState<string | null>(null);
     const [profileSummary, setProfileSummary] = useState<ProfileSummary | null>(null);
     const [friends, setFriends] = useState<FriendData[]>([]);
@@ -32,7 +32,8 @@ function NetworkPage() {
                 }
 
                 const steamId = toSteamID64(pathMatch[1]);
-                setIsLoading(true);
+                
+                setLoadingStatus('Loading root profile...');
 
                 // Check cache for main profile first
                 const cachedProfile = getCachedFriends([steamId]).cached[steamId];
@@ -72,21 +73,38 @@ function NetworkPage() {
                 };
 
                 setProfileSummary(summary);
+                setIsLoading(false); // Show graph with root node only
+                
+                setLoadingStatus('Loading friends list...');
 
-                // Load friends
+                // Load friends list
                 const friendsList = await getFriendsList(steamId);
                 const friendIds = friendsList.map(f => f.steamid);
 
                 // Use cache to get friends data
                 const {cached, missing} = getCachedFriends(friendIds);
-                const friendsData: FriendData[] = Object.values(cached);
+                
+                setLoadingStatus(`Loading friends (${Object.keys(cached).length}/${friendIds.length} from cache)...`);
 
+                const friendsData: FriendData[] = [];
+                
+                // Add cached friends one at a time
+                for (const data of Object.values(cached)) {
+                    friendsData.push(data);
+                    setFriends([...friendsData]);
+                    setLoadingStatus(`Loading friends (${friendsData.length}/${friendIds.length})...`);
+                }
+
+                // Batch load all missing friends data, then display one at a time
                 if (missing.length > 0) {
+                    setLoadingStatus(`Loading ${missing.length} friends...`);
+                    
                     const [friendPlayers, friendBans] = await Promise.all([
                         getPlayersBatch(missing), getBansBatch(missing),
                     ]);
 
-                    friendPlayers.forEach(player => {
+                    // Process and display each friend one at a time
+                    for (const player of friendPlayers) {
                         const banInfo = friendBans.find(b => b.SteamId === player.steamid);
                         const friendData: FriendData = {
                             player, bans: banInfo || {
@@ -101,23 +119,77 @@ function NetworkPage() {
                         };
                         friendsData.push(friendData);
                         setCachedFriend(player.steamid, friendData);
-                    });
+                        
+                        // Update friends state after each friend for iterative display
+                        setFriends([...friendsData]);
+                        setLoadingStatus(`Loading friends (${friendsData.length}/${friendIds.length})...`);
+                    }
                 }
 
-                setFriends(friendsData);
+                setLoadingStatus('Loading friends of friends...');
 
-                // Load friends of friends
-                const fofData = await getFriendsOfFriends(friendIds); // no limits
-                setFriendsOfFriends(fofData);
+                // Load friends of friends one at a time per friend (breadth-first)
+                const fofMap = new Map<SteamID64, FriendData[]>();
+                let processedCount = 0;
+                
+                for (const friendId of friendIds) {
+                    processedCount++;
+                    setLoadingStatus(`Loading friend's network ${processedCount}/${friendIds.length}...`);
+                    
+                    try {
+                        // Load this friend's friend list
+                        const fofList = await getFriendsList(friendId);
+                        const fofIds = fofList.map(f => f.steamid);
+                        
+                        if (fofIds.length > 0) {
+                            // Use cache for friends of friends
+                            const {cached: fofCached, missing: fofMissing} = getCachedFriends(fofIds);
+                            const fofData: FriendData[] = Object.values(fofCached);
+                            
+                            // Batch load all missing FoF data for this friend
+                            if (fofMissing.length > 0) {
+                                const [fofPlayers, fofBans] = await Promise.all([
+                                    getPlayersBatch(fofMissing), getBansBatch(fofMissing),
+                                ]);
+                                
+                                // Process each friend-of-friend
+                                for (const player of fofPlayers) {
+                                    const banInfo = fofBans.find(b => b.SteamId === player.steamid);
+                                    const fofFriendData: FriendData = {
+                                        player, bans: banInfo || {
+                                            SteamId: player.steamid,
+                                            CommunityBanned: false,
+                                            VACBanned: false,
+                                            NumberOfVACBans: toBanCount(0),
+                                            DaysSinceLastBan: toDays(0),
+                                            NumberOfGameBans: toBanCount(0),
+                                            EconomyBan: 'none',
+                                        },
+                                    };
+                                    fofData.push(fofFriendData);
+                                    setCachedFriend(player.steamid, fofFriendData);
+                                }
+                            }
+                            
+                            // Add to map
+                            fofMap.set(friendId, fofData);
+                            
+                            // Update state to trigger graph update after each friend's network
+                            setFriendsOfFriends(new Map(fofMap));
+                        }
+                    } catch (err) {
+                        console.warn(`Failed to load friends of friend ${friendId}:`, err);
+                        // Continue with next friend
+                    }
+                }
 
                 const allIds = new Set<SteamID64>([
-                    ...fofData.keys(), ...Array.from(fofData.values())
+                    ...fofMap.keys(), ...Array.from(fofMap.values())
                         .flatMap(friendArray => friendArray.map(friend => friend.player.steamid))
                 ]);
 
-                console.log("Friends of friends loaded for network page: ", allIds.size)
-
-                setIsLoading(false);
+                console.log("Friends of friends loaded for network page: ", allIds.size);
+                setLoadingStatus('Network loaded!');
             } catch (err) {
                 console.error('Failed to load network data:', err);
                 setError(err instanceof Error ? err.message : 'Failed to load network data');
@@ -143,7 +215,7 @@ function NetworkPage() {
                 <div className="card p-8">
                     <div className="flex flex-col items-center gap-4">
                         <div className="spinner"></div>
-                        <p className="text-lg">Loading network data...</p>
+                        <p className="text-lg">{loadingStatus}</p>
                     </div>
                 </div>
             </div>
@@ -185,12 +257,20 @@ function NetworkPage() {
     }
 
     return (
-        <NetworkGraph
-            mainProfile={profileSummary}
-            friends={friends}
-            friendsOfFriends={friendsOfFriends}
-            onClose={handleClose}
-        />
+        <>
+            <NetworkGraph
+                mainProfile={profileSummary}
+                friends={friends}
+                friendsOfFriends={friendsOfFriends}
+                onClose={handleClose}
+            />
+            {loadingStatus !== 'Network loaded!' && (
+                <div className="fixed top-20 left-1/2 transform -translate-x-1/2 z-50 card p-3 text-sm flex items-center gap-3">
+                    <div className="spinner" style={{width: '20px', height: '20px', borderWidth: '2px'}}></div>
+                    <span>{loadingStatus}</span>
+                </div>
+            )}
+        </>
     );
 }
 
