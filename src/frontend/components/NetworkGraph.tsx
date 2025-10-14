@@ -12,6 +12,8 @@ interface NetworkNode extends d3Force.SimulationNodeDatum {
     gameBans: number;
     friendBanCount: number;
     isCenter: boolean;
+    depth: number; // 0 = root, 1 = friend, 2 = friend of friend
+    mutualFriendsCount: number; // number of mutual friends with root
 }
 
 interface NetworkLink extends d3Force.SimulationLinkDatum<NetworkNode> {
@@ -75,6 +77,8 @@ function NetworkGraph({mainProfile, friends, friendsOfFriends, onClose}: Network
             gameBans: mainProfile.gameBans,
             friendBanCount: friends.filter(f => f.bans.VACBanned || f.bans.NumberOfGameBans > 0).length,
             isCenter: true,
+            depth: 0,
+            mutualFriendsCount: 0,
             x: width / 2,
             y: height / 2,
             fx: width / 2,
@@ -92,6 +96,8 @@ function NetworkGraph({mainProfile, friends, friendsOfFriends, onClose}: Network
                 gameBans: friend.bans.NumberOfGameBans,
                 friendBanCount: calculateFriendBanCount(friend.player.steamid),
                 isCenter: false,
+                depth: 1,
+                mutualFriendsCount: 0, // Will be calculated later
             };
             nodes.push(node);
             nodeMap.set(friend.player.steamid, node);
@@ -115,6 +121,8 @@ function NetworkGraph({mainProfile, friends, friendsOfFriends, onClose}: Network
                         gameBans: fof.bans.NumberOfGameBans,
                         friendBanCount: 0, // Don't have data for depth 3
                         isCenter: false,
+                        depth: 2,
+                        mutualFriendsCount: 0, // Will be calculated later
                     };
                     nodes.push(node);
                     nodeMap.set(fof.player.steamid, node);
@@ -133,6 +141,23 @@ function NetworkGraph({mainProfile, friends, friendsOfFriends, onClose}: Network
             });
         });
 
+        // Calculate mutual friends count for all nodes (how many friends connect to root)
+        nodes.forEach(node => {
+            if (node.depth === 2) {
+                // Count how many depth-1 nodes connect to this depth-2 node
+                let count = 0;
+                links.forEach(link => {
+                    const source = link.source as NetworkNode;
+                    const target = link.target as NetworkNode;
+                    if ((target.id === node.id && source.depth === 1) || 
+                        (source.id === node.id && target.depth === 1)) {
+                        count++;
+                    }
+                });
+                node.mutualFriendsCount = count;
+            }
+        });
+
         // Create zoom behavior
         const g = svg.append('g');
         const zoom = d3Zoom.zoom<SVGSVGElement, unknown>()
@@ -144,50 +169,104 @@ function NetworkGraph({mainProfile, friends, friendsOfFriends, onClose}: Network
 
         // Create links
         const link = g.append('g')
+            .attr('class', 'links-layer')
             .selectAll('line')
             .data(links)
             .join('line')
+            .attr('class', 'network-link')
             .attr('stroke', '#999')
             .attr('stroke-opacity', 0.3)
             .attr('stroke-width', 1);
 
-        // Create nodes
+        // Sort nodes by priority (lower priority = render first = below)
+        // Priority: depth (higher depth = lower priority), then ban status, then friend ban count
+        const sortedNodes = [...nodes].sort((a, b) => {
+            // First by depth (lower depth = higher priority)
+            if (a.depth !== b.depth) return b.depth - a.depth;
+            // Then by ban status (banned = higher priority)
+            const aBanned = a.vacBanned || a.gameBans > 0;
+            const bBanned = b.vacBanned || b.gameBans > 0;
+            if (aBanned !== bBanned) return aBanned ? 1 : -1;
+            // Then by friend ban count (more banned friends = higher priority)
+            return a.friendBanCount - b.friendBanCount;
+        });
+
+        // Create nodes with sorted order for z-index
         const node = g.append('g')
+            .attr('class', 'nodes-layer')
             .selectAll('circle')
-            .data(nodes)
+            .data(sortedNodes)
             .join('circle')
+            .attr('class', 'network-node')
             .attr('r', d => {
-                if (d.isCenter) return 12;
-                // Size based on friend ban count (4-10px)
-                return Math.max(4, Math.min(10, 4 + d.friendBanCount / 3));
+                // Base size by depth
+                let baseSize;
+                if (d.depth === 0) baseSize = 20; // root - much larger
+                else if (d.depth === 1) baseSize = 10; // friends - medium
+                else baseSize = 6; // friends of friends - smaller
+                
+                // Ban boost - add 4px if node has any bans
+                const banBoost = (d.vacBanned || d.gameBans > 0) ? 4 : 0;
+                
+                // Friend ban count multiplier (more subtle for depth 0 and 1)
+                const friendBanBoost = d.depth <= 1 ? d.friendBanCount * 0.4 : 0;
+                
+                return baseSize + banBoost + friendBanBoost;
             })
             .attr('fill', d => {
+                if (d.isCenter) return '#fff'; // Root node: solid white
                 if (d.vacBanned) return 'rgba(244, 63, 94, 0.8)'; // rose-500 with opacity
                 if (d.gameBans > 0) return 'rgba(245, 158, 11, 0.8)'; // amber-500 with opacity
-                return 'rgba(16, 185, 129, 0.8)'; // emerald-500 with opacity
+                return 'rgba(16, 185, 129, 0.15)'; // emerald-500 with much lower opacity for non-banned
+            })
+            .attr('fill-opacity', d => {
+                if (d.isCenter) return 1.0; // Root: fully opaque
+                if (d.vacBanned || d.gameBans > 0) return 1.0; // Banned: use fill color opacity
+                return 1.0; // Non-banned: use fill color opacity (0.15)
             })
             .attr('stroke', d => {
                 if (d.vacBanned) return '#fda4af'; // rose-300
                 if (d.gameBans > 0) return '#fcd34d'; // amber-300
-                if (d.isCenter) return '#6ee7b7'; // emerald-300
-                return '#6ee7b7'; // emerald-300
+                if (d.isCenter) return '#6ee7b7'; // emerald-300 - colored border for root
+                return 'rgba(110, 231, 183, 0.3)'; // emerald-300 with low opacity for non-banned
             })
-            .attr('stroke-width', d => d.isCenter ? 3 : 2)
+            .attr('stroke-width', d => {
+                if (d.isCenter) return 3;
+                if (d.vacBanned || d.gameBans > 0) return 2;
+                return 1.5; // Thinner for non-banned
+            })
             .style('cursor', 'pointer')
             .on('mouseover', function(event, d) {
                 const banStatus = d.vacBanned ? 'VAC Banned' : d.gameBans > 0 ? `${d.gameBans} Game Ban(s)` : 'No Bans';
                 const friendInfo = d.friendBanCount > 0 ? `${d.friendBanCount} friends with bans` : 'No banned friends';
+                const depthLabel = d.depth === 0 ? 'Root' : d.depth === 1 ? 'Friend' : 'Friend of Friend';
                 setTooltip({
                     visible: true,
                     x: event.pageX,
                     y: event.pageY,
-                    content: `${d.name}\n${banStatus}\n${friendInfo}`,
+                    content: `${d.name}\n${banStatus}\n${friendInfo}\nDepth: ${depthLabel}`,
                 });
                 d3Selection.select(this).attr('stroke-width', d.isCenter ? 4 : 3);
+                
+                // Highlight connected edges
+                link.attr('stroke-opacity', (l: NetworkLink) => {
+                    const source = l.source as NetworkNode;
+                    const target = l.target as NetworkNode;
+                    return (source.id === d.id || target.id === d.id) ? 0.8 : 0.1;
+                })
+                .attr('stroke-width', (l: NetworkLink) => {
+                    const source = l.source as NetworkNode;
+                    const target = l.target as NetworkNode;
+                    return (source.id === d.id || target.id === d.id) ? 2 : 1;
+                });
             })
             .on('mouseout', function(_, d) {
                 setTooltip({visible: false, x: 0, y: 0, content: ''});
-                d3Selection.select(this).attr('stroke-width', d.isCenter ? 3 : 2);
+                d3Selection.select(this).attr('stroke-width', d.isCenter ? 3 : (d.vacBanned || d.gameBans > 0) ? 2 : 1.5);
+                
+                // Reset edge highlighting
+                link.attr('stroke-opacity', 0.3)
+                    .attr('stroke-width', 1);
             })
             .on('mousemove', (event) => {
                 setTooltip(prev => ({...prev, x: event.pageX, y: event.pageY}));
@@ -201,15 +280,34 @@ function NetworkGraph({mainProfile, friends, friendsOfFriends, onClose}: Network
                 .id(d => d.id)
                 .distance(d => {
                     const source = d.source as NetworkNode;
-                    return source.isCenter ? 5 : 44;
+                    return source.isCenter ? 80 : 60;
                 })
             )
-            .force('charge', d3Force.forceManyBody().strength(-4))
+            .force('charge', d3Force.forceManyBody().strength(-100))
             .force('center', d3Force.forceCenter(width / 2, height / 2))
             .force('collision', d3Force.forceCollide<NetworkNode>().radius((d: NetworkNode) => {
-                if (d.isCenter) return 16;
-                return Math.max(5, Math.min(12, 5 + d.friendBanCount / 5));
-            }));
+                let baseSize;
+                if (d.depth === 0) baseSize = 20;
+                else if (d.depth === 1) baseSize = 10;
+                else baseSize = 6;
+                const banBoost = (d.vacBanned || d.gameBans > 0) ? 4 : 0;
+                const friendBanBoost = d.depth <= 1 ? d.friendBanCount * 0.4 : 0;
+                return baseSize + banBoost + friendBanBoost + 2; // +2 for padding
+            }))
+            .force('radial', d3Force.forceRadial<NetworkNode>(
+                d => {
+                    // Pull nodes toward center based on mutual friends
+                    // More mutual friends = closer to center
+                    if (d.depth === 0) return 0; // Root stays at center
+                    if (d.depth === 1) return 150; // Friends at medium distance
+                    // Friends of friends - closer if more mutual friends
+                    const maxMutual = Math.max(...nodes.filter(n => n.depth === 2).map(n => n.mutualFriendsCount), 1);
+                    const mutualRatio = d.mutualFriendsCount / maxMutual;
+                    return 250 - (mutualRatio * 80); // Closer to center with more mutual friends
+                },
+                width / 2,
+                height / 2
+            ).strength(d => d.depth === 2 ? 0.3 : 0.1));
 
         // Update positions on each tick
         simulation.on('tick', () => {
@@ -288,11 +386,11 @@ function NetworkGraph({mainProfile, friends, friendsOfFriends, onClose}: Network
                         <span className="text-gray-700 dark:text-gray-300">Game Banned</span>
                     </div>
                     <div className="flex items-center gap-2">
-                        <div className="w-3 h-3 rounded-full bg-emerald-500 ring-2 ring-emerald-300" style={{opacity: 0.8}}></div>
+                        <div className="w-3 h-3 rounded-full bg-emerald-500 ring-2 ring-emerald-300" style={{opacity: 0.15}}></div>
                         <span className="text-gray-700 dark:text-gray-300">No Bans</span>
                     </div>
                     <div className="text-xs text-gray-500 dark:text-gray-400 mt-2 pt-1.5 border-t border-gray-200 dark:border-gray-700">
-                        Node size = friends with bans
+                        Size = depth + bans + friend bans
                     </div>
                 </div>
             </div>
