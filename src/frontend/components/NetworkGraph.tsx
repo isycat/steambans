@@ -270,6 +270,18 @@ function NetworkGraph({mainProfile, friends, friendsOfFriends, friendCounts, onC
             });
         }
 
+        // Initialize positions for better circular layout
+        // Give depth-1 nodes evenly distributed angular positions
+        const depth1Nodes = filteredNodes.filter(n => n.depth === 1);
+        depth1Nodes.forEach((node, index) => {
+            if (!node.x || !node.y) {
+                const angle = (index / depth1Nodes.length) * 2 * Math.PI;
+                const radius = 150;
+                node.x = width / 2 + radius * Math.cos(angle);
+                node.y = height / 2 + radius * Math.sin(angle);
+            }
+        });
+
         // Update links using data join
         const link = g.select('.links-layer')
             .selectAll<SVGLineElement, NetworkLink>('line')
