@@ -43,114 +43,104 @@ class MockSteamApiController {
         "76561197960265748", // Friend 20 - No bans
     )
 
-    // Friends of friends - create natural clustering and mutual connections
-    // Many friends are also friends with each other to create mutual friend counts
+    // Friends of friends - realistic mutual connections with most having none
+    // Most Steam friends don't have mutual friends, some have a few, rare to have many
     private val friendsOfFriends = mapOf(
-        // Friend 1 - friends with 2, 4, 7, 9 (4 mutual friends with root)
+        // Friend 1 - NO mutual friends (just FoF)
         "76561197960265729" to listOf(
-            "76561197960265730", "76561197960265732", "76561197960265735", "76561197960265737",
             "76561197960266021", "76561197960266022", "76561197960266023",
             "76561197960266024", "76561197960266025"
         ),
-        // Friend 2 (VAC banned) - friends with 1, 5, 8, 12 (4 mutual friends with root)
+        // Friend 2 (VAC banned) - 1 mutual friend (Friend 5)
         "76561197960265730" to listOf(
-            "76561197960265729", "76561197960265733", "76561197960265736", "76561197960265740",
+            "76561197960265733",
             "76561197960266001", "76561197960266002", "76561197960266003", 
             "76561197960266004", "76561197960266005", "76561197960266006",
             "76561197960266007", "76561197960266008"
         ),
-        // Friend 3 (Game banned) - friends with 10, 15 (2 mutual friends with root)
+        // Friend 3 (Game banned) - NO mutual friends
         "76561197960265731" to listOf(
-            "76561197960265738", "76561197960265743",
             "76561197960266050", "76561197960266051", "76561197960266052"
         ),
-        // Friend 4 (smurf) - friends with 1, 6, 7, 11, 13 (5 mutual friends with root)
+        // Friend 4 (smurf) - 2 mutual friends (Friends 6, 7)
         "76561197960265732" to listOf(
-            "76561197960265729", "76561197960265734", "76561197960265735", "76561197960265739", "76561197960265741",
+            "76561197960265734", "76561197960265735",
             "76561197960266026", "76561197960266027", "76561197960266028"
         ),
-        // Friend 5 (VAC banned) - friends with 2, 8, 12 (3 mutual friends with root)
+        // Friend 5 (VAC banned) - 2 mutual friends (Friends 2, 8)
         "76561197960265733" to listOf(
-            "76561197960265730", "76561197960265736", "76561197960265740",
+            "76561197960265730", "76561197960265736",
             "76561197960266009", "76561197960266010", "76561197960266011",
             "76561197960266012", "76561197960266013"
         ),
-        // Friend 6 (smurf) - friends with 4, 7, 11, 14, 16 (5 mutual friends with root)
+        // Friend 6 (smurf) - 3 mutual friends (Friends 4, 7, 11)
         "76561197960265734" to listOf(
-            "76561197960265732", "76561197960265735", "76561197960265739", "76561197960265742", "76561197960265744",
+            "76561197960265732", "76561197960265735", "76561197960265739",
             "76561197960266029", "76561197960266030", "76561197960266031"
         ),
-        // Friend 7 - friends with 1, 4, 6, 9, 11 (5 mutual friends with root)
+        // Friend 7 - 4 mutual friends (Friends 4, 6, 9, 11)
         "76561197960265735" to listOf(
-            "76561197960265729", "76561197960265732", "76561197960265734", "76561197960265737", "76561197960265739",
+            "76561197960265732", "76561197960265734", "76561197960265737", "76561197960265739",
             "76561197960266032", "76561197960266033", "76561197960266034",
             "76561197960266035"
         ),
-        // Friend 8 (VAC banned) - friends with 2, 5, 12, 18 (4 mutual friends with root)
+        // Friend 8 (VAC banned) - 1 mutual friend (Friend 5)
         "76561197960265736" to listOf(
-            "76561197960265730", "76561197960265733", "76561197960265740", "76561197960265746",
+            "76561197960265733",
             "76561197960266014", "76561197960266015", "76561197960266016",
             "76561197960266017"
         ),
-        // Friend 9 - friends with 1, 7, 11, 13, 17 (5 mutual friends with root)
+        // Friend 9 - 5+ mutual friends (Friends 7, 11, 13, 14, 17)
         "76561197960265737" to listOf(
-            "76561197960265729", "76561197960265735", "76561197960265739", "76561197960265741", "76561197960265745",
+            "76561197960265735", "76561197960265739", "76561197960265741", "76561197960265742", "76561197960265745",
             "76561197960266036", "76561197960266037", "76561197960266038"
         ),
-        // Friend 10 (Game banned) - friends with 3, 15 (2 mutual friends with root)
+        // Friend 10 (Game banned) - NO mutual friends
         "76561197960265738" to listOf(
-            "76561197960265731", "76561197960265743",
             "76561197960266053", "76561197960266054"
         ),
-        // Friend 11 - friends with 4, 6, 7, 9, 13, 14 (6+ mutual friends = max distance)
+        // Friend 11 - 4 mutual friends (Friends 6, 7, 9, 13)
         "76561197960265739" to listOf(
-            "76561197960265732", "76561197960265734", "76561197960265735", "76561197960265737", 
-            "76561197960265741", "76561197960265742",
+            "76561197960265734", "76561197960265735", "76561197960265737", "76561197960265741",
             "76561197960266039", "76561197960266040"
         ),
-        // Friend 12 (VAC banned) - friends with 2, 5, 8 (3 mutual friends with root)
+        // Friend 12 (VAC banned) - NO mutual friends
         "76561197960265740" to listOf(
-            "76561197960265730", "76561197960265733", "76561197960265736",
             "76561197960266018", "76561197960266019", "76561197960266020"
         ),
-        // Friend 13 - friends with 4, 9, 11, 14, 17 (5 mutual friends with root)
+        // Friend 13 - 3 mutual friends (Friends 9, 11, 14)
         "76561197960265741" to listOf(
-            "76561197960265732", "76561197960265737", "76561197960265739", "76561197960265742", "76561197960265745",
+            "76561197960265737", "76561197960265739", "76561197960265742",
             "76561197960266055", "76561197960266056"
         ),
-        // Friend 14 - friends with 6, 11, 13, 16, 17 (5 mutual friends with root)
+        // Friend 14 - 2 mutual friends (Friends 9, 13)
         "76561197960265742" to listOf(
-            "76561197960265734", "76561197960265739", "76561197960265741", "76561197960265744", "76561197960265745",
+            "76561197960265737", "76561197960265741",
             "76561197960266057", "76561197960266058"
         ),
-        // Friend 15 (Game banned) - friends with 3, 10 (2 mutual friends with root)
+        // Friend 15 (Game banned) - NO mutual friends
         "76561197960265743" to listOf(
-            "76561197960265731", "76561197960265738",
             "76561197960266059", "76561197960266060"
         ),
-        // Friend 16 - friends with 6, 14, 17 (3 mutual friends with root)
+        // Friend 16 - NO mutual friends
         "76561197960265744" to listOf(
-            "76561197960265734", "76561197960265742", "76561197960265745",
             "76561197960266061", "76561197960266062"
         ),
-        // Friend 17 - friends with 9, 13, 14, 16, 19 (5 mutual friends with root)
+        // Friend 17 - 1 mutual friend (Friend 9)
         "76561197960265745" to listOf(
-            "76561197960265737", "76561197960265741", "76561197960265742", "76561197960265744", "76561197960265747",
+            "76561197960265737",
             "76561197960266063", "76561197960266064"
         ),
-        // Friend 18 (VAC banned) - friends with 8, 20 (2 mutual friends with root)
+        // Friend 18 (VAC banned) - NO mutual friends
         "76561197960265746" to listOf(
-            "76561197960265736", "76561197960265748",
             "76561197960266065", "76561197960266066"
         ),
-        // Friend 19 - friends with 17, 20 (2 mutual friends with root)
+        // Friend 19 - NO mutual friends
         "76561197960265747" to listOf(
-            "76561197960265745", "76561197960265748",
             "76561197960266067", "76561197960266068"
         ),
-        // Friend 20 - friends with 18, 19 (2 mutual friends with root)
+        // Friend 20 - NO mutual friends
         "76561197960265748" to listOf(
-            "76561197960265746", "76561197960265747",
             "76561197960266069", "76561197960266070"
         ),
     )

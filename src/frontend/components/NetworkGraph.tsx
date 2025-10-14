@@ -421,12 +421,13 @@ function NetworkGraph({mainProfile, friends, friendsOfFriends, friendCounts, onC
                         
                         if (source.isCenter) {
                             // Distance from root based on mutual friends (capped at 5)
+                            // More visible differences: 0 mutual = far, 5+ mutual = close
                             const mutualCount = Math.min(target.mutualFriendsCount, 5);
-                            // More mutual friends = closer (shorter distance)
-                            // 5+ friends = 60, 0 friends = 120
-                            return 120 - (mutualCount * 12);
+                            // 5+ friends = 80px, 0 friends = 200px (30px per tier difference)
+                            return 200 - (mutualCount * 24);
                         }
-                        return 60;
+                        // FoF to Friend: much tighter clustering
+                        return 30;
                     })
                 )
                 .force('charge', d3Force.forceManyBody().strength(-150))
@@ -437,15 +438,18 @@ function NetworkGraph({mainProfile, friends, friendsOfFriends, friendCounts, onC
                 .force('radial', d3Force.forceRadial<NetworkNode>(
                     d => {
                         if (d.depth === 0) return 0;
-                        if (d.depth === 1) return 150;
-                        // For depth 2, distance based on mutual friends (capped at 5)
-                        const mutualCount = Math.min(d.mutualFriendsCount, 5);
-                        // More mutual friends = closer. 5+ friends = 200, fewer = further away up to 280
-                        return 200 + ((5 - mutualCount) * 16);
+                        if (d.depth === 1) {
+                            // Depth-1 nodes: radial distance based on mutual friends
+                            const mutualCount = Math.min(d.mutualFriendsCount, 5);
+                            // 5+ mutual = 120px, 0 mutual = 240px (more spread for visibility)
+                            return 240 - (mutualCount * 24);
+                        }
+                        // Depth-2 nodes: stay close to their friend (not to root)
+                        return 280;
                     },
                     width / 2,
                     height / 2
-                ).strength(d => d.depth === 2 ? 0.8 : 0.5));
+                ).strength(d => d.depth === 2 ? 0.3 : 0.6));
         } else {
             // Update existing simulation with new data
             const simulation = simulationRef.current;
@@ -459,23 +463,26 @@ function NetworkGraph({mainProfile, friends, friendsOfFriends, friendCounts, onC
                     if (source.isCenter) {
                         // Distance from root based on mutual friends (capped at 5)
                         const mutualCount = Math.min(target.mutualFriendsCount, 5);
-                        // More mutual friends = closer (shorter distance)
-                        return 120 - (mutualCount * 12);
+                        // 5+ friends = 80px, 0 friends = 200px
+                        return 200 - (mutualCount * 24);
                     }
-                    return 60;
+                    // FoF to Friend: much tighter clustering
+                    return 30;
                 })
             );
-            // Update radial force with stronger strength
+            // Update radial force with stronger strength for depth-1
             simulation.force('radial', d3Force.forceRadial<NetworkNode>(
                 d => {
                     if (d.depth === 0) return 0;
-                    if (d.depth === 1) return 150;
-                    const mutualCount = Math.min(d.mutualFriendsCount, 5);
-                    return 200 + ((5 - mutualCount) * 16);
+                    if (d.depth === 1) {
+                        const mutualCount = Math.min(d.mutualFriendsCount, 5);
+                        return 240 - (mutualCount * 24);
+                    }
+                    return 280;
                 },
                 width / 2,
                 height / 2
-            ).strength(d => d.depth === 2 ? 0.8 : 0.5));
+            ).strength(d => d.depth === 2 ? 0.3 : 0.6));
             simulation.alpha(0.3).restart();
         }
 
