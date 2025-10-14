@@ -204,7 +204,7 @@ function NetworkGraph({mainProfile, friends, friendsOfFriends, onClose}: Network
                     return source.isCenter ? 100 : 60;
                 })
             )
-            .force('charge', d3Force.forceManyBody().strength(-200))
+            .force('charge', d3Force.forceManyBody().strength(-100))
             .force('center', d3Force.forceCenter(width / 2, height / 2))
             .force('collision', d3Force.forceCollide<NetworkNode>().radius((d: NetworkNode) => {
                 if (d.isCenter) return 16;
@@ -266,7 +266,7 @@ function NetworkGraph({mainProfile, friends, friendsOfFriends, onClose}: Network
                 </div>
                 <button
                     onClick={onClose}
-                    className="icon-button"
+                    className="icon-button text-gray-900 dark:text-gray-100"
                     aria-label="Close"
                 >
                     <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
