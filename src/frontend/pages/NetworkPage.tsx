@@ -12,6 +12,14 @@ import {
 import {SteamID64 as toSteamID64, BanCount as toBanCount, Days as toDays} from '../types/steam';
 import {getFriends as getCachedFriends, setFriend as setCachedFriend} from '../utils/cache';
 
+// Delay between graph updates for visual effect (in milliseconds)
+const GRAPH_UPDATE_DELAY_MS = 50;
+
+/**
+ * Utility function to add a delay between iterations
+ */
+const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+
 function NetworkPage() {
     const [isLoading, setIsLoading] = useState(true);
     const [loadingStatus, setLoadingStatus] = useState('Initializing...');
@@ -88,11 +96,12 @@ function NetworkPage() {
 
                 const friendsData: FriendData[] = [];
                 
-                // Add cached friends one at a time
+                // Add cached friends one at a time with delay for visual effect
                 for (const data of Object.values(cached)) {
                     friendsData.push(data);
                     setFriends([...friendsData]);
                     setLoadingStatus(`Loading friends (${friendsData.length}/${friendIds.length})...`);
+                    await delay(GRAPH_UPDATE_DELAY_MS);
                 }
 
                 // Batch load all missing friends data, then display one at a time
@@ -103,7 +112,7 @@ function NetworkPage() {
                         getPlayersBatch(missing), getBansBatch(missing),
                     ]);
 
-                    // Process and display each friend one at a time
+                    // Process and display each friend one at a time with delay
                     for (const player of friendPlayers) {
                         const banInfo = friendBans.find(b => b.SteamId === player.steamid);
                         const friendData: FriendData = {
@@ -123,6 +132,7 @@ function NetworkPage() {
                         // Update friends state after each friend for iterative display
                         setFriends([...friendsData]);
                         setLoadingStatus(`Loading friends (${friendsData.length}/${friendIds.length})...`);
+                        await delay(GRAPH_UPDATE_DELAY_MS);
                     }
                 }
 
@@ -174,8 +184,9 @@ function NetworkPage() {
                             // Add to map
                             fofMap.set(friendId, fofData);
                             
-                            // Update state to trigger graph update after each friend's network
+                            // Update state to trigger graph update after each friend's network with delay
                             setFriendsOfFriends(new Map(fofMap));
+                            await delay(GRAPH_UPDATE_DELAY_MS);
                         }
                     } catch (err) {
                         console.warn(`Failed to load friends of friend ${friendId}:`, err);
