@@ -9,9 +9,14 @@ import org.springframework.web.bind.annotation.GetMapping
 @Profile("prod", "test", "mock")
 class IndexController {
 
-    @GetMapping("/{path:[^\\.]*}", "/{path1:[^\\.]*}/{path2:[^\\.]*}")
-    fun forward(response: HttpServletResponse): String {
-        // Prevent caching to ensure users always get the latest version
+    @GetMapping("/{path:[^\\.]*}")
+    fun forwardSingleLevel(response: HttpServletResponse): String {
+        response.setHeader("Cache-Control", "no-cache, no-store, must-revalidate")
+        return "forward:/index.html"
+    }
+
+    @GetMapping("/{path1:[^\\.]*}/{path2:[^\\.]*}")
+    fun forwardTwoLevel(response: HttpServletResponse): String {
         response.setHeader("Cache-Control", "no-cache, no-store, must-revalidate")
         return "forward:/index.html"
     }
