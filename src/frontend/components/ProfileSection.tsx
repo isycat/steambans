@@ -112,12 +112,19 @@ function ProfileSection({summary, friends, isLoading}: ProfileSectionProps) {
                     >
                         {summary?.persona || 'Account Summary'}
                     </a>
-                    {hasSimilarNamedFriend && (
-                        <Badge variant="smurf" title="Has friend(s) with similar name">Smurf?</Badge>
-                    )}
                 </div>
                 {summary && <ProfileLinks steamId64={summary.id64}/>}
             </div>
+
+            {/* Badge row directly below title */}
+            {summary && (
+                <div className="flex gap-1 flex-wrap mt-2">
+                    {hasSimilarNamedFriend && (
+                        <Badge variant="smurf" title="Has friend(s) with similar name">Smurf?</Badge>
+                    )}
+                    <BanStatusDisplay summary={summary}/>
+                </div>
+            )}
 
             {isLoading ? (
                 <div className="flex items-center justify-center py-8">
@@ -127,10 +134,6 @@ function ProfileSection({summary, friends, isLoading}: ProfileSectionProps) {
                 <>
                     <div className="relative">
                         <dl className="grid grid-cols-2 gap-3 text-sm mt-3">
-                            <div>
-                                <dt className="text-muted">Ban Status</dt>
-                                <dd>{summary ? <BanStatusDisplay summary={summary}/> : '—'}</dd>
-                            </div>
                             <div>
                                 <dt className="text-muted">Account Age</dt>
                                 <dd>{summary ? formatAccountAge(summary.timeCreated) : '—'}</dd>
