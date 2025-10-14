@@ -7,8 +7,7 @@ import {
     getFriendsList,
     getPlayersBatch,
     getBansBatch,
-    getCS2Playtime,
-    getFriendsOfFriends
+    getCS2Playtime
 } from '../utils/steamApi';
 import {SteamID64 as toSteamID64, BanCount as toBanCount, Days as toDays} from '../types/steam';
 import {getFriends as getCachedFriends, setFriend as setCachedFriend} from '../utils/cache';
@@ -85,25 +84,29 @@ function NetworkPage() {
                 // Use cache to get friends data
                 const {cached, missing} = getCachedFriends(friendIds);
                 
-                setLoadingStatus(`Loading friend data (${Object.keys(cached).length}/${friendIds.length} from cache)...`);
+                setLoadingStatus(`Loading friends (${Object.keys(cached).length}/${friendIds.length} from cache)...`);
 
-                // Load missing friends in batches and update progressively
-                const friendsData: FriendData[] = Object.values(cached);
+                const friendsData: FriendData[] = [];
                 
-                // Add cached friends immediately
-                setFriends([...friendsData]);
+                // Add cached friends one at a time
+                for (const data of Object.values(cached)) {
+                    friendsData.push(data);
+                    setFriends([...friendsData]);
+                    setLoadingStatus(`Loading friends (${friendsData.length}/${friendIds.length})...`);
+                }
 
+                // Load missing friends one at a time
                 if (missing.length > 0) {
-                    const batchSize = 50;
-                    for (let i = 0; i < missing.length; i += batchSize) {
-                        const batch = missing.slice(i, i + batchSize);
-                        setLoadingStatus(`Loading friends ${i + 1}-${Math.min(i + batchSize, missing.length)} of ${missing.length}...`);
+                    for (let i = 0; i < missing.length; i++) {
+                        const steamId = missing[i];
+                        setLoadingStatus(`Loading friends (${friendsData.length + 1}/${friendIds.length})...`);
                         
                         const [friendPlayers, friendBans] = await Promise.all([
-                            getPlayersBatch(batch), getBansBatch(batch),
+                            getPlayersBatch([steamId]), getBansBatch([steamId]),
                         ]);
 
-                        friendPlayers.forEach(player => {
+                        if (friendPlayers.length > 0) {
+                            const player = friendPlayers[0];
                             const banInfo = friendBans.find(b => b.SteamId === player.steamid);
                             const friendData: FriendData = {
                                 player, bans: banInfo || {
@@ -118,21 +121,72 @@ function NetworkPage() {
                             };
                             friendsData.push(friendData);
                             setCachedFriend(player.steamid, friendData);
-                        });
-                        
-                        // Update friends state progressively
-                        setFriends([...friendsData]);
+                            
+                            // Update friends state after each friend
+                            setFriends([...friendsData]);
+                        }
                     }
                 }
 
                 setLoadingStatus('Loading friends of friends...');
 
-                // Load friends of friends (using optimized batch function)
-                const fofData = await getFriendsOfFriends(friendIds);
-                setFriendsOfFriends(fofData);
+                // Load friends of friends one at a time per friend (breadth-first)
+                const fofMap = new Map<SteamID64, FriendData[]>();
+                let processedCount = 0;
+                
+                for (const friendId of friendIds) {
+                    processedCount++;
+                    setLoadingStatus(`Loading friend's network ${processedCount}/${friendIds.length}...`);
+                    
+                    try {
+                        // Load this friend's friend list
+                        const fofList = await getFriendsList(friendId);
+                        const fofIds = fofList.map(f => f.steamid);
+                        
+                        if (fofIds.length > 0) {
+                            // Use cache for friends of friends
+                            const {cached: fofCached, missing: fofMissing} = getCachedFriends(fofIds);
+                            const fofData: FriendData[] = Object.values(fofCached);
+                            
+                            // Load missing FoF data one at a time
+                            for (const fofId of fofMissing) {
+                                const [fofPlayers, fofBans] = await Promise.all([
+                                    getPlayersBatch([fofId]), getBansBatch([fofId]),
+                                ]);
+                                
+                                if (fofPlayers.length > 0) {
+                                    const player = fofPlayers[0];
+                                    const banInfo = fofBans.find(b => b.SteamId === player.steamid);
+                                    const fofFriendData: FriendData = {
+                                        player, bans: banInfo || {
+                                            SteamId: player.steamid,
+                                            CommunityBanned: false,
+                                            VACBanned: false,
+                                            NumberOfVACBans: toBanCount(0),
+                                            DaysSinceLastBan: toDays(0),
+                                            NumberOfGameBans: toBanCount(0),
+                                            EconomyBan: 'none',
+                                        },
+                                    };
+                                    fofData.push(fofFriendData);
+                                    setCachedFriend(player.steamid, fofFriendData);
+                                }
+                            }
+                            
+                            // Add to map
+                            fofMap.set(friendId, fofData);
+                            
+                            // Update state to trigger graph update after each friend's network
+                            setFriendsOfFriends(new Map(fofMap));
+                        }
+                    } catch (err) {
+                        console.warn(`Failed to load friends of friend ${friendId}:`, err);
+                        // Continue with next friend
+                    }
+                }
 
                 const allIds = new Set<SteamID64>([
-                    ...fofData.keys(), ...Array.from(fofData.values())
+                    ...fofMap.keys(), ...Array.from(fofMap.values())
                         .flatMap(friendArray => friendArray.map(friend => friend.player.steamid))
                 ]);
 
