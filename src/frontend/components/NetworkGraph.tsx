@@ -28,12 +28,19 @@ interface NetworkGraphProps {
 
 function NetworkGraph({mainProfile, friends, friendsOfFriends, onClose}: NetworkGraphProps) {
     const svgRef = useRef<SVGSVGElement>(null);
+    const tooltipRef = useRef<HTMLDivElement>(null);
     const [dimensions, setDimensions] = useState({width: 800, height: 600});
+    const [tooltip, setTooltip] = useState<{visible: boolean; x: number; y: number; content: string}>({
+        visible: false,
+        x: 0,
+        y: 0,
+        content: '',
+    });
 
     useEffect(() => {
         const updateDimensions = () => {
-            const width = Math.min(window.innerWidth - 40, 1400);
-            const height = Math.min(window.innerHeight - 100, 900);
+            const width = window.innerWidth;
+            const height = window.innerHeight;
             setDimensions({width, height});
         };
 
@@ -151,39 +158,42 @@ function NetworkGraph({mainProfile, friends, friendsOfFriends, onClose}: Network
             .join('circle')
             .attr('r', d => {
                 if (d.isCenter) return 12;
-                // Size based on friend ban count (3-10px)
-                return Math.max(3, Math.min(10, 3 + d.friendBanCount / 5));
+                // Size based on friend ban count (4-10px)
+                return Math.max(4, Math.min(10, 4 + d.friendBanCount / 3));
             })
             .attr('fill', d => {
-                if (d.vacBanned) return '#f43f5e'; // rose-500
-                if (d.gameBans > 0) return '#f59e0b'; // amber-500
-                return '#10b981'; // emerald-500
+                if (d.vacBanned) return 'rgba(244, 63, 94, 0.8)'; // rose-500 with opacity
+                if (d.gameBans > 0) return 'rgba(245, 158, 11, 0.8)'; // amber-500 with opacity
+                return 'rgba(16, 185, 129, 0.8)'; // emerald-500 with opacity
             })
-            .attr('stroke', d => d.isCenter ? '#000' : '#fff')
-            .attr('stroke-width', d => d.isCenter ? 3 : 1.5)
-            .style('cursor', 'pointer');
-
-        // Add labels for center and banned nodes
-        const label = g.append('g')
-            .selectAll('text')
-            .data(nodes.filter(d => d.isCenter || d.vacBanned || d.gameBans > 0))
-            .join('text')
-            .text(d => d.name)
-            .attr('font-size', d => d.isCenter ? 14 : 10)
-            .attr('font-weight', d => d.isCenter ? 'bold' : 'normal')
-            .attr('fill', 'currentColor')
-            .attr('text-anchor', 'middle')
-            .attr('dy', d => d.isCenter ? -16 : -12)
-            .style('pointer-events', 'none')
-            .style('user-select', 'none');
-
-        // Add tooltips
-        node.append('title')
-            .text(d => {
+            .attr('stroke', d => {
+                if (d.vacBanned) return '#fda4af'; // rose-300
+                if (d.gameBans > 0) return '#fcd34d'; // amber-300
+                if (d.isCenter) return '#6ee7b7'; // emerald-300
+                return '#6ee7b7'; // emerald-300
+            })
+            .attr('stroke-width', d => d.isCenter ? 3 : 2)
+            .style('cursor', 'pointer')
+            .on('mouseover', function(event, d) {
                 const banStatus = d.vacBanned ? 'VAC Banned' : d.gameBans > 0 ? `${d.gameBans} Game Ban(s)` : 'No Bans';
-                const friendInfo = d.friendBanCount > 0 ? `\n${d.friendBanCount} friends with bans` : '';
-                return `${d.name}\n${banStatus}${friendInfo}`;
+                const friendInfo = d.friendBanCount > 0 ? `${d.friendBanCount} friends with bans` : 'No banned friends';
+                setTooltip({
+                    visible: true,
+                    x: event.pageX,
+                    y: event.pageY,
+                    content: `${d.name}\n${banStatus}\n${friendInfo}`,
+                });
+                d3Selection.select(this).attr('stroke-width', d.isCenter ? 4 : 3);
+            })
+            .on('mouseout', function(_, d) {
+                setTooltip({visible: false, x: 0, y: 0, content: ''});
+                d3Selection.select(this).attr('stroke-width', d.isCenter ? 3 : 2);
+            })
+            .on('mousemove', (event) => {
+                setTooltip(prev => ({...prev, x: event.pageX, y: event.pageY}));
             });
+
+        // Remove text labels - tooltips only now
 
         // Create force simulation
         const simulation = d3Force.forceSimulation(nodes)
@@ -212,10 +222,6 @@ function NetworkGraph({mainProfile, friends, friendsOfFriends, onClose}: Network
             node
                 .attr('cx', d => d.x!)
                 .attr('cy', d => d.y!);
-
-            label
-                .attr('x', d => d.x!)
-                .attr('y', d => d.y!);
         });
 
         // Add drag behavior (except for center node)
@@ -246,61 +252,72 @@ function NetworkGraph({mainProfile, friends, friendsOfFriends, onClose}: Network
         return () => {
             simulation.stop();
         };
-    }, [mainProfile, friends, friendsOfFriends, dimensions]);
+    }, [mainProfile, friends, friendsOfFriends, dimensions, setTooltip]);
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50">
-            <div className="relative bg-white dark:bg-gray-900 rounded-2xl shadow-2xl overflow-hidden"
-                 style={{width: dimensions.width, height: dimensions.height}}>
-                {/* Header */}
-                <div className="absolute top-0 left-0 right-0 z-10 bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700 p-4 flex items-center justify-between">
-                    <div>
-                        <h2 className="text-xl font-semibold">Friends Network</h2>
-                        <p className="text-sm text-gray-600 dark:text-gray-400">
-                            {mainProfile.persona}'s network (depth 2)
-                        </p>
-                    </div>
-                    <button
-                        onClick={onClose}
-                        className="icon-button"
-                        aria-label="Close"
-                    >
-                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12"/>
-                        </svg>
-                    </button>
+        <div className="fixed inset-0 z-50 bg-gray-50 dark:bg-gray-950">
+            {/* Header */}
+            <div className="absolute top-0 left-0 right-0 z-10 bg-gray-50 dark:bg-gray-950 border-b border-gray-200 dark:border-gray-800 p-4 flex items-center justify-between">
+                <div>
+                    <h2 className="text-xl font-semibold text-gray-900 dark:text-gray-100">Friends Network</h2>
+                    <p className="text-sm text-gray-600 dark:text-gray-400">
+                        {mainProfile.persona}'s network (depth 2)
+                    </p>
                 </div>
-
-                {/* Legend */}
-                <div className="absolute bottom-4 left-4 z-10 bg-white dark:bg-gray-900 rounded-lg shadow-lg p-3 text-sm border border-gray-200 dark:border-gray-700">
-                    <div className="font-semibold mb-2">Legend</div>
-                    <div className="space-y-1">
-                        <div className="flex items-center gap-2">
-                            <div className="w-3 h-3 rounded-full bg-rose-500"></div>
-                            <span>VAC Banned</span>
-                        </div>
-                        <div className="flex items-center gap-2">
-                            <div className="w-3 h-3 rounded-full bg-amber-500"></div>
-                            <span>Game Banned</span>
-                        </div>
-                        <div className="flex items-center gap-2">
-                            <div className="w-3 h-3 rounded-full bg-emerald-500"></div>
-                            <span>No Bans</span>
-                        </div>
-                        <div className="text-xs text-gray-600 dark:text-gray-400 mt-2">
-                            Node size = friends with bans
-                        </div>
-                    </div>
-                </div>
-
-                {/* Graph */}
-                <svg
-                    ref={svgRef}
-                    width={dimensions.width}
-                    height={dimensions.height}
-                    className="text-gray-900 dark:text-gray-100"
-                />
+                <button
+                    onClick={onClose}
+                    className="icon-button"
+                    aria-label="Close"
+                >
+                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
             </div>
+
+            {/* Legend - styled like profile section card */}
+            <div className="absolute bottom-4 left-4 z-10 card p-3 text-sm">
+                <div className="font-semibold mb-2">Legend</div>
+                <div className="space-y-1.5">
+                    <div className="flex items-center gap-2">
+                        <div className="w-3 h-3 rounded-full bg-rose-500 ring-2 ring-rose-300" style={{opacity: 0.8}}></div>
+                        <span className="text-gray-700 dark:text-gray-300">VAC Banned</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                        <div className="w-3 h-3 rounded-full bg-amber-500 ring-2 ring-amber-300" style={{opacity: 0.8}}></div>
+                        <span className="text-gray-700 dark:text-gray-300">Game Banned</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                        <div className="w-3 h-3 rounded-full bg-emerald-500 ring-2 ring-emerald-300" style={{opacity: 0.8}}></div>
+                        <span className="text-gray-700 dark:text-gray-300">No Bans</span>
+                    </div>
+                    <div className="text-xs text-gray-500 dark:text-gray-400 mt-2 pt-1.5 border-t border-gray-200 dark:border-gray-700">
+                        Node size = friends with bans
+                    </div>
+                </div>
+            </div>
+
+            {/* Tooltip */}
+            {tooltip.visible && (
+                <div
+                    ref={tooltipRef}
+                    className="fixed z-50 pointer-events-none card p-2 text-sm whitespace-pre-line"
+                    style={{
+                        left: tooltip.x + 10,
+                        top: tooltip.y + 10,
+                    }}
+                >
+                    {tooltip.content}
+                </div>
+            )}
+
+            {/* Graph */}
+            <svg
+                ref={svgRef}
+                width={dimensions.width}
+                height={dimensions.height}
+                className="absolute inset-0"
+            />
         </div>
     );
 }
