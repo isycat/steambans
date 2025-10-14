@@ -1,7 +1,15 @@
 import {useState, useEffect} from 'react';
 import NetworkGraph from '../components/NetworkGraph';
 import type {ProfileSummary, FriendData, SteamID64} from '../types/steam';
-import {getPlayerSummary, getPlayerBans, getFriendsList, getPlayersBatch, getBansBatch, getCS2Playtime, getFriendsOfFriends} from '../utils/steamApi';
+import {
+    getPlayerSummary,
+    getPlayerBans,
+    getFriendsList,
+    getPlayersBatch,
+    getBansBatch,
+    getCS2Playtime,
+    getFriendsOfFriends
+} from '../utils/steamApi';
 import {SteamID64 as toSteamID64, BanCount as toBanCount, Days as toDays} from '../types/steam';
 
 function NetworkPage() {
@@ -27,9 +35,7 @@ function NetworkPage() {
 
                 // Load profile summary
                 const [player, bans, playtime] = await Promise.all([
-                    getPlayerSummary(steamId),
-                    getPlayerBans(steamId),
-                    getCS2Playtime(steamId),
+                    getPlayerSummary(steamId), getPlayerBans(steamId), getCS2Playtime(steamId),
                 ]);
 
                 const summary: ProfileSummary = {
@@ -54,15 +60,13 @@ function NetworkPage() {
                 const friendIds = friendsList.map(f => f.steamid);
 
                 const [friendPlayers, friendBans] = await Promise.all([
-                    getPlayersBatch(friendIds),
-                    getBansBatch(friendIds),
+                    getPlayersBatch(friendIds), getBansBatch(friendIds),
                 ]);
 
                 const friendsData: FriendData[] = friendPlayers.map(player => {
                     const banInfo = friendBans.find(b => b.SteamId === player.steamid);
                     return {
-                        player,
-                        bans: banInfo || {
+                        player, bans: banInfo || {
                             SteamId: player.steamid,
                             CommunityBanned: false,
                             VACBanned: false,
@@ -77,8 +81,15 @@ function NetworkPage() {
                 setFriends(friendsData);
 
                 // Load friends of friends
-                const fofData = await getFriendsOfFriends(friendIds, 5);
+                const fofData = await getFriendsOfFriends(friendIds); // no limits
                 setFriendsOfFriends(fofData);
+
+                const allIds = new Set<SteamID64>([
+                    ...fofData.keys(), ...Array.from(fofData.values())
+                        .flatMap(friendArray => friendArray.map(friend => friend.player.steamid))
+                ]);
+
+                console.log("Friends of friends loaded for network page: ", allIds.size)
 
                 setIsLoading(false);
             } catch (err) {

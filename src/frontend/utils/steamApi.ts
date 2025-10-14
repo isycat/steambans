@@ -4,6 +4,8 @@ import {SteamID64 as toSteamID64, Minutes as toMinutes, BanCount as toBanCount, 
 const API_BASE = '/steamapi';
 const BATCH_SIZE = 50;
 
+const CS2_APP_ID = 730;
+
 interface PlayerResponse {
     response: {
         players: SteamPlayer[];
@@ -26,17 +28,19 @@ interface OwnedGamesResponse {
     };
 }
 
-const CS2_APP_ID = 730;
-
 export async function resolveVanityUrl(vanityName: VanityName): Promise<SteamID64> {
     try {
-        const res: Response = await fetch(`${API_BASE}/ISteamUser/ResolveVanityURL/v0001/?vanityurl=${encodeURIComponent(vanityName)}`);
-        
+        const res: Response = await fetch(`${API_BASE}/ISteamUser/ResolveVanityURL/v0001/?vanityurl=${encodeURIComponent(
+            vanityName)}`);
+
         // Check for backend connectivity issues
-        if (!res.ok && (res.status === 502 || res.status === 503 || res.status === 504)) {
+        if (!res.ok &&
+            (
+                res.status === 502 || res.status === 503 || res.status === 504
+            )) {
             throw new Error('Unable to connect to backend server. The server may be down or unavailable.');
         }
-        
+
         if (!res.ok) throw new Error(`Failed to resolve vanity name: ${res.statusText}`);
 
         const data: { response: { success: number; steamid: string } } = await res.json();
@@ -55,12 +59,15 @@ export async function resolveVanityUrl(vanityName: VanityName): Promise<SteamID6
 export async function getPlayerSummary(steamId64: SteamID64): Promise<SteamPlayer> {
     try {
         const res: Response = await fetch(`${API_BASE}/ISteamUser/GetPlayerSummaries/v0002/?steamids=${steamId64}`);
-        
+
         // Check for backend connectivity issues
-        if (!res.ok && (res.status === 502 || res.status === 503 || res.status === 504)) {
+        if (!res.ok &&
+            (
+                res.status === 502 || res.status === 503 || res.status === 504
+            )) {
             throw new Error('Unable to connect to backend server. The server may be down or unavailable.');
         }
-        
+
         if (!res.ok) throw new Error(`Failed to fetch player summary: ${res.statusText}`);
 
         const data: PlayerResponse = await res.json();
@@ -79,12 +86,15 @@ export async function getPlayerSummary(steamId64: SteamID64): Promise<SteamPlaye
 export async function getPlayerBans(steamId64: SteamID64): Promise<BanInfo> {
     try {
         const res: Response = await fetch(`${API_BASE}/ISteamUser/GetPlayerBans/v1/?steamids=${steamId64}`);
-        
+
         // Check for backend connectivity issues
-        if (!res.ok && (res.status === 502 || res.status === 503 || res.status === 504)) {
+        if (!res.ok &&
+            (
+                res.status === 502 || res.status === 503 || res.status === 504
+            )) {
             throw new Error('Unable to connect to backend server. The server may be down or unavailable.');
         }
-        
+
         if (!res.ok) throw new Error(`Failed to fetch player bans: ${res.statusText}`);
 
         const data: BansResponse = await res.json();
@@ -103,12 +113,15 @@ export async function getPlayerBans(steamId64: SteamID64): Promise<BanInfo> {
 export async function getFriendsList(steamId64: SteamID64): Promise<Friend[]> {
     try {
         const res: Response = await fetch(`${API_BASE}/ISteamUser/GetFriendList/v0001/?steamid=${steamId64}&relationship=friend`);
-        
+
         // Check for backend connectivity issues
-        if (!res.ok && (res.status === 502 || res.status === 503 || res.status === 504)) {
+        if (!res.ok &&
+            (
+                res.status === 502 || res.status === 503 || res.status === 504
+            )) {
             throw new Error('Unable to connect to backend server. The server may be down or unavailable.');
         }
-        
+
         if (!res.ok) {
             if (res.status === 401) {
                 throw new Error('Friends list is private');
@@ -135,18 +148,16 @@ export async function getPlayersBatch(steamIds: SteamID64[]): Promise<SteamPlaye
     }
 
     try {
-        const results: SteamPlayer[][] = await Promise.all(
-            chunks.map(async (chunk: SteamID64[]): Promise<SteamPlayer[]> => {
-                const ids: string = chunk.join(',');
-                const res: Response = await fetch(`${API_BASE}/ISteamUser/GetPlayerSummaries/v0002/?steamids=${ids}`);
-                if (!res.ok) {
-                    console.error(`Failed to fetch player summaries batch: ${res.status} ${res.statusText}`);
-                    return [];
-                }
-                const data: PlayerResponse = await res.json();
-                return data.response?.players || [];
-            })
-        );
+        const results: SteamPlayer[][] = await Promise.all(chunks.map(async (chunk: SteamID64[]): Promise<SteamPlayer[]> => {
+            const ids: string = chunk.join(',');
+            const res: Response = await fetch(`${API_BASE}/ISteamUser/GetPlayerSummaries/v0002/?steamids=${ids}`);
+            if (!res.ok) {
+                console.error(`Failed to fetch player summaries batch: ${res.status} ${res.statusText}`);
+                return [];
+            }
+            const data: PlayerResponse = await res.json();
+            return data.response?.players || [];
+        }));
 
         return results.flat();
     } catch (err: unknown) {
@@ -166,18 +177,16 @@ export async function getBansBatch(steamIds: SteamID64[]): Promise<BanInfo[]> {
     }
 
     try {
-        const results: BanInfo[][] = await Promise.all(
-            chunks.map(async (chunk: SteamID64[]): Promise<BanInfo[]> => {
-                const ids: string = chunk.join(',');
-                const res: Response = await fetch(`${API_BASE}/ISteamUser/GetPlayerBans/v1/?steamids=${ids}`);
-                if (!res.ok) {
-                    console.error(`Failed to fetch player bans batch: ${res.status} ${res.statusText}`);
-                    return [];
-                }
-                const data: BansResponse = await res.json();
-                return data.players || [];
-            })
-        );
+        const results: BanInfo[][] = await Promise.all(chunks.map(async (chunk: SteamID64[]): Promise<BanInfo[]> => {
+            const ids: string = chunk.join(',');
+            const res: Response = await fetch(`${API_BASE}/ISteamUser/GetPlayerBans/v1/?steamids=${ids}`);
+            if (!res.ok) {
+                console.error(`Failed to fetch player bans batch: ${res.status} ${res.statusText}`);
+                return [];
+            }
+            const data: BansResponse = await res.json();
+            return data.players || [];
+        }));
 
         return results.flat();
     } catch (err: unknown) {
@@ -193,12 +202,15 @@ export async function getCS2Playtime(steamId64: SteamID64): Promise<Minutes | un
         // Build URL with properly encoded parameters
         const url = `${API_BASE}/IPlayerService/GetOwnedGames/v1/?steamid=${steamId64}&appids_filter%5B0%5D=${CS2_APP_ID}&include_played_free_games=1`;
         const res: Response = await fetch(url);
-        
+
         // Check for backend connectivity issues
-        if (!res.ok && (res.status === 502 || res.status === 503 || res.status === 504)) {
+        if (!res.ok &&
+            (
+                res.status === 502 || res.status === 503 || res.status === 504
+            )) {
             throw new Error('Unable to connect to backend server. The server may be down or unavailable.');
         }
-        
+
         if (!res.ok) {
             // If we get an error (e.g., private profile), return undefined instead of throwing
             console.warn(`Failed to fetch CS2 playtime: ${res.status} ${res.statusText}`);
@@ -218,33 +230,45 @@ export async function getCS2Playtime(steamId64: SteamID64): Promise<Minutes | un
     }
 }
 
-export async function getFriendsOfFriends(steamIds: SteamID64[], limit: number = 5): Promise<Map<SteamID64, FriendData[]>> {
+export async function getFriendsOfFriends(
+    steamIds: SteamID64[],
+    limit?: number,
+    fofLimit?: number,
+): Promise<Map<SteamID64, FriendData[]>> {
     const result = new Map<SteamID64, FriendData[]>();
-    
+
     // Limit the number of friends we fetch friends for
-    const limitedIds = steamIds.slice(0, limit);
-    
+    const limitedIds = (
+        limit && limit < steamIds.length
+    ) ? steamIds.sort().slice(0, limit) : steamIds;
+
+    const uniqueIds = new Set<SteamID64>();
     for (const steamId of limitedIds) {
         try {
             // Get friends list
             const friends = await getFriendsList(steamId);
             if (friends.length === 0) continue;
-            
+
             // Limit friends of friends to prevent too much data
-            const friendIds = friends.slice(0, 20).map(f => f.steamid);
-            
+            const newIds = friends.map(f => f.steamid)
+                .filter(f => !uniqueIds.has(f))
+
+            const friendIds = (fofLimit && fofLimit < newIds.length)
+                ? newIds.sort().slice(0, fofLimit)
+                : newIds;
+
+            newIds.forEach(id => uniqueIds.add(id));
+
             // Get player summaries and bans
             const [players, bans] = await Promise.all([
-                getPlayersBatch(friendIds),
-                getBansBatch(friendIds),
+                getPlayersBatch(friendIds), getBansBatch(friendIds),
             ]);
-            
+
             // Combine into FriendData
             const friendData: FriendData[] = players.map(player => {
                 const banInfo = bans.find(b => b.SteamId === player.steamid);
                 return {
-                    player,
-                    bans: banInfo || {
+                    player, bans: banInfo || {
                         SteamId: player.steamid,
                         CommunityBanned: false,
                         VACBanned: false,
@@ -255,14 +279,16 @@ export async function getFriendsOfFriends(steamIds: SteamID64[], limit: number =
                     },
                 };
             });
-            
+
             result.set(steamId, friendData);
         } catch (err) {
             // Skip friends with private profiles or errors
             console.warn(`Could not fetch friends for ${steamId}:`, err);
         }
     }
-    
+
+    console.log("Friends of friends fetched: ", result.size);
+
     return result;
 }
 
