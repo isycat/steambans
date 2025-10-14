@@ -242,7 +242,7 @@ function NetworkGraph({mainProfile, friends, friendsOfFriends, onClose}: Network
             if (aBanned !== bBanned) return aBanned ? 1 : -1;
             return a.friendBanCount - b.friendBanCount;
         });
-
+        const opacityMult = (d: number) => Math.log10(-d / 2.5 + 1) + 1;
         // Update nodes using data join
         const node = g.select('.nodes-layer')
             .selectAll<SVGCircleElement, NetworkNode>('circle')
@@ -287,7 +287,7 @@ function NetworkGraph({mainProfile, friends, friendsOfFriends, onClose}: Network
                 if (d.isCenter) return '#fff';
                 if (d.vacBanned) return 'rgba(244, 63, 94, 0.8)';
                 if (d.gameBans > 0) return 'rgba(245, 158, 11, 0.8)';
-                return 'rgba(16, 185, 129, 0.15)';
+                return `rgba(16, 185, 129, ${opacityMult(d.depth)})`;
             })
             .attr('fill-opacity', d => {
                 if (d.isCenter) return 1.0;
@@ -298,7 +298,7 @@ function NetworkGraph({mainProfile, friends, friendsOfFriends, onClose}: Network
                 if (d.vacBanned) return '#fda4af';
                 if (d.gameBans > 0) return '#fcd34d';
                 if (d.isCenter) return '#6ee7b7';
-                return 'rgba(110, 231, 183, 0.3)';
+                return `rgba(110, 231, 183, ${opacityMult(d.depth)})`;
             })
             .attr('stroke-width', d => {
                 if (d.isCenter) return 3;
