@@ -6,10 +6,10 @@ import org.springframework.stereotype.Controller
 import org.springframework.web.bind.annotation.GetMapping
 
 @Controller
-@Profile("prod", "test")
+@Profile("prod", "test", "mock")
 class IndexController {
 
-    @GetMapping("/{path:[^\\.]*}")
+    @GetMapping("/{path:[^\\.]*}", "/{path1:[^\\.]*}/{path2:[^\\.]*}")
     fun forward(response: HttpServletResponse): String {
         // Prevent caching to ensure users always get the latest version
         response.setHeader("Cache-Control", "no-cache, no-store, must-revalidate")
