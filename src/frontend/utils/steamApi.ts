@@ -69,7 +69,12 @@ export async function getPlayerSummary(steamId64: SteamID64): Promise<SteamPlaye
             throw new Error('Unable to connect to backend server. The server may be down or unavailable.');
         }
 
-        if (!res.ok) throw new Error(`Failed to fetch player summary: ${res.statusText}`);
+        if (!res.ok) {
+            if (res.status === 429) {
+                throw new Error('Rate limited by Steam API');
+            }
+            throw new Error(`Failed to fetch player summary: ${res.statusText}`);
+        }
 
         const data: PlayerResponse = await res.json();
         if (!data.response?.players?.length) {
@@ -96,7 +101,12 @@ export async function getPlayerBans(steamId64: SteamID64): Promise<BanInfo> {
             throw new Error('Unable to connect to backend server. The server may be down or unavailable.');
         }
 
-        if (!res.ok) throw new Error(`Failed to fetch player bans: ${res.statusText}`);
+        if (!res.ok) {
+            if (res.status === 429) {
+                throw new Error('Rate limited by Steam API');
+            }
+            throw new Error(`Failed to fetch player bans: ${res.statusText}`);
+        }
 
         const data: BansResponse = await res.json();
         if (!data.players?.length) {
@@ -132,7 +142,14 @@ export async function getFriendsList(steamId64: SteamID64): Promise<Friend[]> {
 
         if (!res.ok) {
             if (res.status === 401) {
+                // Cache empty friends list for private profiles to avoid repeated 401s
+                const emptyList: Friend[] = [];
+                setCachedFriendsList(steamId64, emptyList);
                 throw new Error('Friends list is private');
+            }
+            if (res.status === 429) {
+                // Never cache 429 errors - throw without caching
+                throw new Error('Rate limited by Steam API');
             }
             throw new Error(`Failed to fetch friends list: ${res.statusText}`);
         }
@@ -165,6 +182,10 @@ export async function getPlayersBatch(steamIds: SteamID64[]): Promise<SteamPlaye
             const ids: string = chunk.join(',');
             const res: Response = await fetch(`${API_BASE}/ISteamUser/GetPlayerSummaries/v0002/?steamids=${ids}`);
             if (!res.ok) {
+                if (res.status === 429) {
+                    // Throw on 429 to prevent caching partial results
+                    throw new Error('Rate limited by Steam API (429)');
+                }
                 console.error(`Failed to fetch player summaries batch: ${res.status} ${res.statusText}`);
                 return [];
             }
@@ -194,6 +215,10 @@ export async function getBansBatch(steamIds: SteamID64[]): Promise<BanInfo[]> {
             const ids: string = chunk.join(',');
             const res: Response = await fetch(`${API_BASE}/ISteamUser/GetPlayerBans/v1/?steamids=${ids}`);
             if (!res.ok) {
+                if (res.status === 429) {
+                    // Throw on 429 to prevent caching partial results
+                    throw new Error('Rate limited by Steam API (429)');
+                }
                 console.error(`Failed to fetch player bans batch: ${res.status} ${res.statusText}`);
                 return [];
             }
