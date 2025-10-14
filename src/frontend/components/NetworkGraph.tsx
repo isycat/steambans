@@ -34,6 +34,7 @@ function NetworkGraph({mainProfile, friends, friendsOfFriends, onClose}: Network
     const tooltipRef = useRef<HTMLDivElement>(null);
     const simulationRef = useRef<d3Force.Simulation<NetworkNode, NetworkLink> | null>(null);
     const gRef = useRef<d3Selection.Selection<SVGGElement, unknown, null, undefined> | null>(null);
+    const nodesMapRef = useRef<Map<SteamID64, NetworkNode>>(new Map());
     const [dimensions, setDimensions] = useState({width: 800, height: 600});
     const [tooltip, setTooltip] = useState<{visible: boolean; x: number; y: number; content: string}>({
         visible: false,
@@ -101,9 +102,40 @@ function NetworkGraph({mainProfile, friends, friendsOfFriends, onClose}: Network
             return friendsList.filter(f => f.bans.VACBanned || f.bans.NumberOfGameBans > 0).length;
         };
 
+        // Helper function to create or update a node, preserving position if it exists
+        const createOrUpdateNode = (id: SteamID64, data: Partial<NetworkNode>): NetworkNode => {
+            const existingNode = nodesMapRef.current.get(id);
+            const node: NetworkNode = {
+                id,
+                name: data.name || '',
+                vacBanned: data.vacBanned || false,
+                gameBans: data.gameBans || 0,
+                friendBanCount: data.friendBanCount || 0,
+                isCenter: data.isCenter || false,
+                depth: data.depth || 0,
+                mutualFriendsCount: data.mutualFriendsCount || 0,
+                // Preserve existing position if node already exists
+                x: existingNode?.x,
+                y: existingNode?.y,
+                vx: existingNode?.vx,
+                vy: existingNode?.vy,
+                fx: existingNode?.fx,
+                fy: existingNode?.fy,
+            };
+            
+            // For center node, always fix position
+            if (data.isCenter) {
+                node.x = width / 2;
+                node.y = height / 2;
+                node.fx = width / 2;
+                node.fy = height / 2;
+            }
+            
+            return node;
+        };
+
         // Add center node (main profile)
-        const centerNode: NetworkNode = {
-            id: mainProfile.id64,
+        const centerNode = createOrUpdateNode(mainProfile.id64, {
             name: mainProfile.persona,
             vacBanned: mainProfile.vacBanned,
             gameBans: mainProfile.gameBans,
@@ -111,26 +143,21 @@ function NetworkGraph({mainProfile, friends, friendsOfFriends, onClose}: Network
             isCenter: true,
             depth: 0,
             mutualFriendsCount: 0,
-            x: width / 2,
-            y: height / 2,
-            fx: width / 2,
-            fy: height / 2,
-        };
+        });
         nodes.push(centerNode);
         nodeMap.set(mainProfile.id64, centerNode);
 
         // Add first-level friends (depth 1)
         friends.forEach(friend => {
-            const node: NetworkNode = {
-                id: friend.player.steamid,
+            const node = createOrUpdateNode(friend.player.steamid, {
                 name: friend.player.personaname,
                 vacBanned: friend.bans.VACBanned,
                 gameBans: friend.bans.NumberOfGameBans,
                 friendBanCount: calculateFriendBanCount(friend.player.steamid),
                 isCenter: false,
                 depth: 1,
-                mutualFriendsCount: 0, // Will be calculated later
-            };
+                mutualFriendsCount: 0,
+            });
             nodes.push(node);
             nodeMap.set(friend.player.steamid, node);
 
@@ -146,16 +173,15 @@ function NetworkGraph({mainProfile, friends, friendsOfFriends, onClose}: Network
         friendsOfFriends.forEach((fofList, parentId) => {
             fofList.forEach(fof => {
                 if (!nodeMap.has(fof.player.steamid) && !addedFoF.has(fof.player.steamid)) {
-                    const node: NetworkNode = {
-                        id: fof.player.steamid,
+                    const node = createOrUpdateNode(fof.player.steamid, {
                         name: fof.player.personaname,
                         vacBanned: fof.bans.VACBanned,
                         gameBans: fof.bans.NumberOfGameBans,
-                        friendBanCount: 0, // Don't have data for depth 3
+                        friendBanCount: 0,
                         isCenter: false,
                         depth: 2,
-                        mutualFriendsCount: 0, // Will be calculated later
-                    };
+                        mutualFriendsCount: 0,
+                    });
                     nodes.push(node);
                     nodeMap.set(fof.player.steamid, node);
                     addedFoF.add(fof.player.steamid);
@@ -400,6 +426,9 @@ function NetworkGraph({mainProfile, friends, friendsOfFriends, onClose}: Network
             });
 
         node.call(drag as any);
+
+        // Store current nodes in ref for next render to preserve positions
+        nodesMapRef.current = nodeMap;
 
         return () => {
             // Don't stop simulation on cleanup, let it keep running
