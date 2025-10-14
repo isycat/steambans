@@ -1,5 +1,6 @@
 import type {SteamPlayer, BanInfo, Friend, SteamID64, VanityName, OwnedGame, Minutes, FriendData} from '../types/steam';
 import {SteamID64 as toSteamID64, Minutes as toMinutes, BanCount as toBanCount, Days as toDays} from '../types/steam';
+import {getFriends as getCachedFriends, setFriend as setCachedFriend} from './cache';
 
 const API_BASE = '/steamapi';
 const BATCH_SIZE = 50;
@@ -259,26 +260,34 @@ export async function getFriendsOfFriends(
 
             newIds.forEach(id => uniqueIds.add(id));
 
-            // Get player summaries and bans
-            const [players, bans] = await Promise.all([
-                getPlayersBatch(friendIds), getBansBatch(friendIds),
-            ]);
+            // Use cache to get friends data, same as NetworkPage does for direct friends
+            const {cached, missing} = getCachedFriends(friendIds);
+            const friendData: FriendData[] = Object.values(cached);
 
-            // Combine into FriendData
-            const friendData: FriendData[] = players.map(player => {
-                const banInfo = bans.find(b => b.SteamId === player.steamid);
-                return {
-                    player, bans: banInfo || {
-                        SteamId: player.steamid,
-                        CommunityBanned: false,
-                        VACBanned: false,
-                        NumberOfVACBans: toBanCount(0),
-                        DaysSinceLastBan: toDays(0),
-                        NumberOfGameBans: toBanCount(0),
-                        EconomyBan: 'none',
-                    },
-                };
-            });
+            // Only fetch missing data
+            if (missing.length > 0) {
+                const [players, bans] = await Promise.all([
+                    getPlayersBatch(missing), getBansBatch(missing),
+                ]);
+
+                // Combine into FriendData and cache it
+                players.forEach(player => {
+                    const banInfo = bans.find(b => b.SteamId === player.steamid);
+                    const data: FriendData = {
+                        player, bans: banInfo || {
+                            SteamId: player.steamid,
+                            CommunityBanned: false,
+                            VACBanned: false,
+                            NumberOfVACBans: toBanCount(0),
+                            DaysSinceLastBan: toDays(0),
+                            NumberOfGameBans: toBanCount(0),
+                            EconomyBan: 'none',
+                        },
+                    };
+                    friendData.push(data);
+                    setCachedFriend(player.steamid, data);
+                });
+            }
 
             result.set(steamId, friendData);
         } catch (err) {

@@ -2,8 +2,8 @@ import type {FriendData, SteamID64} from '../types/steam';
 
 // CACHE_VERSION: Increment this whenever the cache schema or usage changes.
 // This will automatically clear the cache for all users to prevent compatibility issues.
-// Current version: 1 (initial implementation)
-const CACHE_VERSION: number = 1;
+// Current version: 2 (added caching for friends of friends in getFriendsOfFriends)
+const CACHE_VERSION: number = 2;
 const CACHE_VERSION_KEY: string = 'steamcache_version';
 const CACHE_KEY_PREFIX: string = 'steamcache_friend_';
 const CACHE_INDEX_KEY: string = 'steamcache_index';
