@@ -201,10 +201,10 @@ function NetworkGraph({mainProfile, friends, friendsOfFriends, onClose}: Network
                 .id(d => d.id)
                 .distance(d => {
                     const source = d.source as NetworkNode;
-                    return source.isCenter ? 100 : 60;
+                    return source.isCenter ? 5 : 44;
                 })
             )
-            .force('charge', d3Force.forceManyBody().strength(-100))
+            .force('charge', d3Force.forceManyBody().strength(-4))
             .force('center', d3Force.forceCenter(width / 2, height / 2))
             .force('collision', d3Force.forceCollide<NetworkNode>().radius((d: NetworkNode) => {
                 if (d.isCenter) return 16;
