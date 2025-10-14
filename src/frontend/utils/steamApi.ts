@@ -1,6 +1,6 @@
 import type {SteamPlayer, BanInfo, Friend, SteamID64, VanityName, OwnedGame, Minutes, FriendData} from '../types/steam';
 import {SteamID64 as toSteamID64, Minutes as toMinutes, BanCount as toBanCount, Days as toDays} from '../types/steam';
-import {getFriends as getCachedFriends, setFriend as setCachedFriend} from './cache';
+import {getFriends as getCachedFriends, setFriend as setCachedFriend, getFriendsList as getCachedFriendsList, setFriendsList as setCachedFriendsList} from './cache';
 
 const API_BASE = '/steamapi';
 const BATCH_SIZE = 50;
@@ -112,6 +112,13 @@ export async function getPlayerBans(steamId64: SteamID64): Promise<BanInfo> {
 }
 
 export async function getFriendsList(steamId64: SteamID64): Promise<Friend[]> {
+    // Check cache first
+    const cached = getCachedFriendsList(steamId64);
+    if (cached !== null) {
+        return cached;
+    }
+
+    // Fetch from API if not in cache
     try {
         const res: Response = await fetch(`${API_BASE}/ISteamUser/GetFriendList/v0001/?steamid=${steamId64}&relationship=friend`);
 
@@ -131,7 +138,12 @@ export async function getFriendsList(steamId64: SteamID64): Promise<Friend[]> {
         }
 
         const data: FriendsResponse = await res.json();
-        return data.friendslist?.friends || [];
+        const friendsList = data.friendslist?.friends || [];
+        
+        // Cache the result
+        setCachedFriendsList(steamId64, friendsList);
+        
+        return friendsList;
     } catch (err: unknown) {
         if (err instanceof TypeError && err.message.includes('fetch')) {
             throw new Error('Unable to connect to backend server. Please check if the server is running.');
