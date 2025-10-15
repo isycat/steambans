@@ -9,8 +9,53 @@ import type {FriendData, ProfileSummary, SteamID64} from '../types/steam';
 const TRANSITION_DURATION = 300;
 
 // Toggle to render pure leaf friend-of-friend nodes (depth 2 nodes with only 1 connection)
-// Set to false to hide leaf FoF nodes for a cleaner graph
-const RENDER_LEAF_FOF_NODES = true;
+// Value of false: hide leaf FoF nodes for a cleaner graph
+const RENDER_LEAF_FOF_NODES = false;
+
+const distPerMutual = (mutuals: number) => {
+    const mutualCount = Math.min(mutuals, 5);
+    // 5+ friends = 80px, 0 friends = 200px (30px per tier difference)
+    const distPerMutual = 24;
+    return distPerMutual * 5 - (mutualCount * distPerMutual)
+    // return distPerMutual * mutualCount;
+}
+const forcePerMutual = (mutuals: number) => {
+    return distPerMutual(mutuals);
+}
+
+const distCalc = (d: NetworkLink) => {
+    const source = d.source as NetworkNode;
+    const target = d.target as NetworkNode;
+
+    if (source.depth === 1 && target.depth == 1) {
+        return 0;
+    }
+
+    if (source.depth === 2 && target.depth == 1) {
+        return 0;
+    }
+    if (source.depth === 1 && target.depth == 2) {
+        return -80;
+    }
+
+    if (source.isCenter) {
+        // Distance from root based on mutual friends (capped at 5)
+        // More visible differences: 0 mutual = far, 5+ mutual = close
+        return distPerMutual(target.mutualFriendsCount);
+    }
+    // FoF to Friend: much tighter clustering
+    return -80;
+}
+
+const forceCalc = (d: NetworkNode) => {
+    if (d.depth === 0) return 0;
+    if (d.depth === 1) {
+        // Depth-1 nodes: radial distance based on mutual friends
+        return 4 * forcePerMutual(d.mutualFriendsCount);
+    }
+    // Depth-2 nodes: stay close to their friend (not to root)
+    return 280;
+}
 
 interface NetworkNode extends d3Force.SimulationNodeDatum {
     id: SteamID64;
@@ -255,7 +300,7 @@ function NetworkGraph({mainProfile, friends, friendsOfFriends, friendCounts, onC
                     
                     // Mark as leaf if only 1 connection, not connected to root, AND no bans
                     const hasBans = node.vacBanned || node.gameBans > 0;
-                    if (connectionCount === 1 && !connectedToRoot && !hasBans) {
+                    if (/*connectionCount === 1 &&*/ !connectedToRoot && !hasBans) {
                         leafFoFIds.add(node.id);
                     }
                 }
@@ -276,7 +321,7 @@ function NetworkGraph({mainProfile, friends, friendsOfFriends, friendCounts, onC
         depth1Nodes.forEach((node, index) => {
             if (!node.x || !node.y) {
                 const angle = (index / depth1Nodes.length) * 2 * Math.PI;
-                const radius = 150;
+                const radius = 200;
                 node.x = width / 2 + radius * Math.cos(angle);
                 node.y = height / 2 + radius * Math.sin(angle);
             }
@@ -312,19 +357,13 @@ function NetworkGraph({mainProfile, friends, friendsOfFriends, friendCounts, onC
         
         // Helper function to calculate node size based on friend count
         const calculateNodeSize = (d: NetworkNode): number => {
-            if (d.isCenter) {
-                // Root node is arbitrarily large
-                return 50;
-            }
-            
-            // Size based entirely on friend count (logarithmic scale for better distribution)
-            // Base size + logarithmic scaling of friend count
+            // Size based entirely on friend count - sqrt to be proportional to area
             const baseSize = 5;
             const friendCountBoost = d.totalFriendCount > 0 
-                ? Math.log10(d.totalFriendCount + 1) * 8 
+                ? Math.sqrt(d.totalFriendCount)
                 : 0;
             
-            return baseSize + friendCountBoost;
+            return (baseSize + friendCountBoost) * 2;
         };
         
         // Update nodes using data join
@@ -380,11 +419,12 @@ function NetworkGraph({mainProfile, friends, friendsOfFriends, friendCounts, onC
                 const friendInfo = d.friendBanCount > 0 ? `${d.friendBanCount} friends with bans` : 'No banned friends';
                 const depthLabel = d.depth === 0 ? 'Root' : d.depth === 1 ? 'Friend' : 'Friend of Friend';
                 const totalFriendsInfo = `Total Friends: ${d.totalFriendCount}`;
+                const mutualInfo = `Mutual Friends With Root: ${d.mutualFriendsCount}`;
                 setTooltip({
                     visible: true,
                     x: event.pageX,
                     y: event.pageY,
-                    content: `${d.name}\n${banStatus}\n${friendInfo}\n${totalFriendsInfo}\nDepth: ${depthLabel}`,
+                    content: `${d.name}\n${banStatus}\n${friendInfo}\n${totalFriendsInfo}\n${mutualInfo}\nDepth: ${depthLabel}`,
                 });
                 d3Selection.select(this).attr('stroke-width', d.isCenter ? 4 : 3);
 
@@ -415,20 +455,7 @@ function NetworkGraph({mainProfile, friends, friendsOfFriends, friendCounts, onC
             simulationRef.current = d3Force.forceSimulation(filteredNodes)
                 .force('link', d3Force.forceLink<NetworkNode, NetworkLink>(filteredLinks)
                     .id(d => d.id)
-                    .distance(d => {
-                        const source = d.source as NetworkNode;
-                        const target = d.target as NetworkNode;
-                        
-                        if (source.isCenter) {
-                            // Distance from root based on mutual friends (capped at 5)
-                            // More visible differences: 0 mutual = far, 5+ mutual = close
-                            const mutualCount = Math.min(target.mutualFriendsCount, 5);
-                            // 5+ friends = 80px, 0 friends = 200px (30px per tier difference)
-                            return 200 - (mutualCount * 24);
-                        }
-                        // FoF to Friend: much tighter clustering
-                        return 30;
-                    })
+                    .distance(distCalc)
                 )
                 .force('charge', d3Force.forceManyBody().strength(-150))
                 .force('center', d3Force.forceCenter(width / 2, height / 2))
@@ -436,17 +463,7 @@ function NetworkGraph({mainProfile, friends, friendsOfFriends, friendCounts, onC
                     return calculateNodeSize(d) + 2;
                 }))
                 .force('radial', d3Force.forceRadial<NetworkNode>(
-                    d => {
-                        if (d.depth === 0) return 0;
-                        if (d.depth === 1) {
-                            // Depth-1 nodes: radial distance based on mutual friends
-                            const mutualCount = Math.min(d.mutualFriendsCount, 5);
-                            // 5+ mutual = 120px, 0 mutual = 240px (more spread for visibility)
-                            return 240 - (mutualCount * 24);
-                        }
-                        // Depth-2 nodes: stay close to their friend (not to root)
-                        return 280;
-                    },
+                    forceCalc,
                     width / 2,
                     height / 2
                 ).strength(d => d.depth === 2 ? 0.3 : 0.6));
@@ -456,30 +473,11 @@ function NetworkGraph({mainProfile, friends, friendsOfFriends, friendCounts, onC
             simulation.nodes(filteredNodes);
             simulation.force('link', d3Force.forceLink<NetworkNode, NetworkLink>(filteredLinks)
                 .id(d => d.id)
-                .distance(d => {
-                    const source = d.source as NetworkNode;
-                    const target = d.target as NetworkNode;
-                    
-                    if (source.isCenter) {
-                        // Distance from root based on mutual friends (capped at 5)
-                        const mutualCount = Math.min(target.mutualFriendsCount, 5);
-                        // 5+ friends = 80px, 0 friends = 200px
-                        return 200 - (mutualCount * 24);
-                    }
-                    // FoF to Friend: much tighter clustering
-                    return 30;
-                })
+                .distance(distCalc)
             );
             // Update radial force with stronger strength for depth-1
             simulation.force('radial', d3Force.forceRadial<NetworkNode>(
-                d => {
-                    if (d.depth === 0) return 0;
-                    if (d.depth === 1) {
-                        const mutualCount = Math.min(d.mutualFriendsCount, 5);
-                        return 240 - (mutualCount * 24);
-                    }
-                    return 280;
-                },
+                forceCalc,
                 width / 2,
                 height / 2
             ).strength(d => d.depth === 2 ? 0.3 : 0.6));
