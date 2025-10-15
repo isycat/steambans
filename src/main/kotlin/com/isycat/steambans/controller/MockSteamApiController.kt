@@ -36,55 +36,112 @@ class MockSteamApiController {
         "76561197960265741", // Friend 13 - No bans
         "76561197960265742", // Friend 14 - No bans
         "76561197960265743", // Friend 15 - Game banned (1 ban)
+        "76561197960265744", // Friend 16 - No bans
+        "76561197960265745", // Friend 17 - No bans
+        "76561197960265746", // Friend 18 - VAC banned
+        "76561197960265747", // Friend 19 - No bans
+        "76561197960265748", // Friend 20 - No bans
     )
 
-    // Friends of friends - create natural clustering around banned players
+    // Friends of friends - realistic mutual connections with most having none
+    // Most Steam friends don't have mutual friends, some have a few, rare to have many
     private val friendsOfFriends = mapOf(
-        // Friend 2 (VAC banned) has several banned friends - cluster of cheaters
-        "76561197960265730" to listOf(
-            "76561197960266001", "76561197960266002", "76561197960266003", 
-            "76561197960266004", "76561197960266005", "76561197960266006",
-            "76561197960266007", "76561197960266008"
-        ),
-        // Friend 5 (VAC banned) - another cluster of problematic accounts
-        "76561197960265733" to listOf(
-            "76561197960266009", "76561197960266010", "76561197960266011",
-            "76561197960266012", "76561197960266013"
-        ),
-        // Friend 8 (VAC banned) - connected to other banned players
-        "76561197960265736" to listOf(
-            "76561197960266014", "76561197960266015", "76561197960266016",
-            "76561197960266017"
-        ),
-        // Friend 12 (VAC banned) - smaller network
-        "76561197960265740" to listOf(
-            "76561197960266018", "76561197960266019", "76561197960266020"
-        ),
-        // Friend 1 (clean) - mostly clean friends
+        // Friend 1 - NO mutual friends (just FoF)
         "76561197960265729" to listOf(
             "76561197960266021", "76561197960266022", "76561197960266023",
             "76561197960266024", "76561197960266025"
         ),
-        // Friend 4 (smurf, clean) - clean network
+        // Friend 2 (VAC banned) - 1 mutual friend (Friend 5)
+        "76561197960265730" to listOf(
+            "76561197960265733",
+            "76561197960266001", "76561197960266002", "76561197960266003", 
+            "76561197960266004", "76561197960266005", "76561197960266006",
+            "76561197960266007", "76561197960266008"
+        ),
+        // Friend 3 (Game banned) - NO mutual friends
+        "76561197960265731" to listOf(
+            "76561197960266050", "76561197960266051", "76561197960266052"
+        ),
+        // Friend 4 (smurf) - 2 mutual friends (Friends 6, 7)
         "76561197960265732" to listOf(
+            "76561197960265734", "76561197960265735",
             "76561197960266026", "76561197960266027", "76561197960266028"
         ),
-        // Friend 6 (smurf, clean) - clean network
+        // Friend 5 (VAC banned) - 2 mutual friends (Friends 2, 8)
+        "76561197960265733" to listOf(
+            "76561197960265730", "76561197960265736",
+            "76561197960266009", "76561197960266010", "76561197960266011",
+            "76561197960266012", "76561197960266013"
+        ),
+        // Friend 6 (smurf) - 3 mutual friends (Friends 4, 7, 11)
         "76561197960265734" to listOf(
+            "76561197960265732", "76561197960265735", "76561197960265739",
             "76561197960266029", "76561197960266030", "76561197960266031"
         ),
-        // Friend 7 (clean) - mixed network
+        // Friend 7 - 4 mutual friends (Friends 4, 6, 9, 11)
         "76561197960265735" to listOf(
+            "76561197960265732", "76561197960265734", "76561197960265737", "76561197960265739",
             "76561197960266032", "76561197960266033", "76561197960266034",
             "76561197960266035"
         ),
-        // Friend 9 (clean) - clean network
+        // Friend 8 (VAC banned) - 1 mutual friend (Friend 5)
+        "76561197960265736" to listOf(
+            "76561197960265733",
+            "76561197960266014", "76561197960266015", "76561197960266016",
+            "76561197960266017"
+        ),
+        // Friend 9 - 5+ mutual friends (Friends 7, 11, 13, 14, 17)
         "76561197960265737" to listOf(
+            "76561197960265735", "76561197960265739", "76561197960265741", "76561197960265742", "76561197960265745",
             "76561197960266036", "76561197960266037", "76561197960266038"
         ),
-        // Friend 11 (clean) - clean network
+        // Friend 10 (Game banned) - NO mutual friends
+        "76561197960265738" to listOf(
+            "76561197960266053", "76561197960266054"
+        ),
+        // Friend 11 - 4 mutual friends (Friends 6, 7, 9, 13)
         "76561197960265739" to listOf(
+            "76561197960265734", "76561197960265735", "76561197960265737", "76561197960265741",
             "76561197960266039", "76561197960266040"
+        ),
+        // Friend 12 (VAC banned) - NO mutual friends
+        "76561197960265740" to listOf(
+            "76561197960266018", "76561197960266019", "76561197960266020"
+        ),
+        // Friend 13 - 3 mutual friends (Friends 9, 11, 14)
+        "76561197960265741" to listOf(
+            "76561197960265737", "76561197960265739", "76561197960265742",
+            "76561197960266055", "76561197960266056"
+        ),
+        // Friend 14 - 2 mutual friends (Friends 9, 13)
+        "76561197960265742" to listOf(
+            "76561197960265737", "76561197960265741",
+            "76561197960266057", "76561197960266058"
+        ),
+        // Friend 15 (Game banned) - NO mutual friends
+        "76561197960265743" to listOf(
+            "76561197960266059", "76561197960266060"
+        ),
+        // Friend 16 - NO mutual friends
+        "76561197960265744" to listOf(
+            "76561197960266061", "76561197960266062"
+        ),
+        // Friend 17 - 1 mutual friend (Friend 9)
+        "76561197960265745" to listOf(
+            "76561197960265737",
+            "76561197960266063", "76561197960266064"
+        ),
+        // Friend 18 (VAC banned) - NO mutual friends
+        "76561197960265746" to listOf(
+            "76561197960266065", "76561197960266066"
+        ),
+        // Friend 19 - NO mutual friends
+        "76561197960265747" to listOf(
+            "76561197960266067", "76561197960266068"
+        ),
+        // Friend 20 - NO mutual friends
+        "76561197960265748" to listOf(
+            "76561197960266069", "76561197960266070"
         ),
     )
 
@@ -208,8 +265,8 @@ class MockSteamApiController {
                         "EconomyBan": "none"
                     }
                 """.trimIndent()
-                // VAC banned friends: 2, 5, 8, 12 (indices 1, 4, 7, 11)
-                "76561197960265730", "76561197960265733", "76561197960265736", "76561197960265740" -> """
+                // VAC banned friends: 2, 5, 8, 12, 18 (indices 1, 4, 7, 11, 17)
+                "76561197960265730", "76561197960265733", "76561197960265736", "76561197960265740", "76561197960265746" -> """
                     {
                         "SteamId": "$id",
                         "CommunityBanned": false,
