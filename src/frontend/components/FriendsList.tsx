@@ -58,15 +58,6 @@ function FriendsList({friends, mainProfile}: FriendsListProps) {
                     )}
                 </div>
             </div>
-            <div className="mb-4">
-                <a
-                    href={`/network/${mainProfile.id64}`}
-                    className="button flex items-center justify-center gap-2"
-                >
-                    <span>🕸️</span>
-                    <span>View Friends Network</span>
-                </a>
-            </div>
             <ul className="friend-list-container">
                 {sortedFriends.map((friend) => (
                     <FriendListItem key={friend.player.steamid} friend={friend} mainProfile={mainProfile}/>
