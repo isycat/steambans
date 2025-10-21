@@ -13,6 +13,37 @@ import {
 } from '../utils/steamApi';
 import {getFriends as getCachedFriends, setFriend as setCachedFriend} from '../utils/cache';
 
+/**
+ * Extract Steam ID from URL path, supporting multiple formats:
+ * - /{steamid} - direct Steam ID
+ * - /id/{vanityname} or /id/{vanityname}/ - Steam vanity URL format
+ * - /profiles/{steamid64} or /profiles/{steamid64}/ - Steam profile URL format
+ */
+function extractSteamIdFromPath(path: string): string | null {
+    // Remove trailing slash for easier matching
+    const cleanPath = path.endsWith('/') ? path.slice(0, -1) : path;
+    
+    // Match /id/vanityname format
+    const vanityMatch = cleanPath.match(/^\/id\/([^\/]+)$/);
+    if (vanityMatch && vanityMatch[1]) {
+        return vanityMatch[1];
+    }
+    
+    // Match /profiles/steamid64 format
+    const profilesMatch = cleanPath.match(/^\/profiles\/([^\/]+)$/);
+    if (profilesMatch && profilesMatch[1]) {
+        return profilesMatch[1];
+    }
+    
+    // Match single segment format /{steamid}
+    const singleMatch = cleanPath.match(/^\/([^\/]+)$/);
+    if (singleMatch && singleMatch[1] && singleMatch[1] !== 'index.html') {
+        return singleMatch[1];
+    }
+    
+    return null;
+}
+
 interface SearchFormProps {
     status: { message: string; kind: 'info' | 'warn' | 'error' };
     onStatusChange: (status: { message: string; kind: 'info' | 'warn' | 'error' }) => void;
@@ -29,21 +60,36 @@ function SearchForm({status, onStatusChange, onProfileLoad, onFriendsLoad, onLoa
     useEffect(() => {
         // Handle deep-linking on initial load
         if (!hasAutoChecked.current) {
-            const path: string = window.location.pathname;
-            const match: RegExpMatchArray | null = path.match(/^\/([^\/]+)$/);
-            if (match && match[1]) {
-                const steamId: string = match[1];
-                // Only auto-fill and check if it looks like a valid Steam identifier
-                if (steamId && steamId !== '' && steamId !== 'index.html') {
-                    setInput(steamId);
-                    hasAutoChecked.current = true;
-                    // Trigger check after a short delay to ensure state is set
-                    setTimeout(() => {
-                        doCheck(steamId);
-                    }, 100);
-                }
+            const steamId = extractSteamIdFromPath(window.location.pathname);
+            if (steamId) {
+                setInput(steamId);
+                hasAutoChecked.current = true;
+                // Trigger check after a short delay to ensure state is set
+                setTimeout(() => {
+                    doCheck(steamId);
+                }, 100);
             }
         }
+    }, []);
+
+    useEffect(() => {
+        // Handle browser back/forward navigation
+        const handlePopState = () => {
+            const steamId = extractSteamIdFromPath(window.location.pathname);
+            if (steamId) {
+                setInput(steamId);
+                doCheck(steamId);
+            } else {
+                // Navigated to root - clear the form
+                setInput('');
+                onStatusChange({ message: '—', kind: 'info' });
+                onProfileLoad(null as any);
+                onFriendsLoad([]);
+            }
+        };
+
+        window.addEventListener('popstate', handlePopState);
+        return () => window.removeEventListener('popstate', handlePopState);
     }, []);
 
     const doCheck = async (inputValue?: string): Promise<void> => {
