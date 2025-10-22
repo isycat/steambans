@@ -46,6 +46,38 @@ class SteambansApplicationTests {
     }
 
     @Test
+    fun deepLinkToSteamVanityUrlFormatLoads() {
+        val response = restTemplate.getForEntity("/id/gabelogannewell", String::class.java)
+        assertTrue(response.statusCode.is2xxSuccessful)
+        assertTrue(response.body?.contains("Steam VAC & Friends Checker") ?: false)
+        assertTrue(response.body?.contains("id=\"root\"") ?: false)
+    }
+
+    @Test
+    fun deepLinkToSteamVanityUrlFormatWithTrailingSlashLoads() {
+        val response = restTemplate.getForEntity("/id/gabelogannewell/", String::class.java)
+        assertTrue(response.statusCode.is2xxSuccessful)
+        assertTrue(response.body?.contains("Steam VAC & Friends Checker") ?: false)
+        assertTrue(response.body?.contains("id=\"root\"") ?: false)
+    }
+
+    @Test
+    fun deepLinkToSteamProfilesUrlFormatLoads() {
+        val response = restTemplate.getForEntity("/profiles/76561197960287930", String::class.java)
+        assertTrue(response.statusCode.is2xxSuccessful)
+        assertTrue(response.body?.contains("Steam VAC & Friends Checker") ?: false)
+        assertTrue(response.body?.contains("id=\"root\"") ?: false)
+    }
+
+    @Test
+    fun deepLinkToSteamProfilesUrlFormatWithTrailingSlashLoads() {
+        val response = restTemplate.getForEntity("/profiles/76561197960287930/", String::class.java)
+        assertTrue(response.statusCode.is2xxSuccessful)
+        assertTrue(response.body?.contains("Steam VAC & Friends Checker") ?: false)
+        assertTrue(response.body?.contains("id=\"root\"") ?: false)
+    }
+
+    @Test
     fun faviconLinksArePresent() {
         val response = restTemplate.getForEntity("/", String::class.java)
         assertTrue(response.statusCode.is2xxSuccessful)
