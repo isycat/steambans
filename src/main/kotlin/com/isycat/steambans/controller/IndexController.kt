@@ -20,5 +20,11 @@ class IndexController {
         response.setHeader("Cache-Control", "no-cache, no-store, must-revalidate")
         return "forward:/index.html"
     }
+
+    @GetMapping("/{path1:[^\\.]*}/{path2:[^\\.]*}/")
+    fun forwardTwoLevelWithTrailingSlash(response: HttpServletResponse): String {
+        response.setHeader("Cache-Control", "no-cache, no-store, must-revalidate")
+        return "forward:/index.html"
+    }
 }
 
