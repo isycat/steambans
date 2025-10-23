@@ -39,18 +39,17 @@ function ProfileSection({summary, friends, isLoading}: ProfileSectionProps) {
         // Account age
         if (summary.timeCreated) {
             const date: Date = new Date(summary.timeCreated * 1000);
-            const years: number = getYearsBetween(date);
             const formattedDate: string = date.toLocaleDateString('en-US', {year: 'numeric', month: 'short', day: 'numeric'});
-            text += `, created ${formattedDate} (${years} year${years !== 1 ? 's' : ''}) ago`;
+            text += `, created ${formattedDate}`;
         }
 
         // CS2 playtime
         if (summary.cs2PlaytimeMinutes !== undefined && summary.cs2PlaytimeMinutes > 0) {
             const hours: number = Math.floor(summary.cs2PlaytimeMinutes / 60);
             if (hours < 1) {
-                text += `, ${summary.cs2PlaytimeMinutes} minutes on CS2`;
+                text += `, ${summary.cs2PlaytimeMinutes} mins CS2`;
             } else {
-                text += `, ${hours.toLocaleString()} hours on CS2`;
+                text += `, ${hours.toLocaleString()} hrs CS2`;
             }
         }
 
