@@ -158,4 +158,33 @@ class SteambansApplicationTests {
         assertTrue(cacheControl.contains("no-cache") || cacheControl.contains("no-store"),
             "Cache-Control header should prevent caching, but was: '$cacheControl'")
     }
+
+    @Test
+    fun errorPageReturns404StatusForNonExistentResource() {
+        val response = restTemplate.getForEntity("/nonexistent.png", String::class.java)
+        assertTrue(response.statusCode.value() == 404)
+    }
+
+    @Test
+    fun errorPageContainsCustomErrorContent() {
+        val response = restTemplate.getForEntity("/nonexistent.png", String::class.java)
+        assertTrue(response.statusCode.value() == 404)
+        val body = response.body ?: ""
+        // Check that the custom error page is returned, not the whitelabel
+        assertTrue(body.contains("404"), "Error page should contain status code")
+        assertTrue(body.contains("Page Not Found") || body.contains("page you're looking for"), 
+            "Error page should contain user-friendly error message")
+        // Should not contain whitelabel error page text
+        assertTrue(!body.contains("Whitelabel Error Page"), 
+            "Should not display whitelabel error page")
+    }
+
+    @Test
+    fun errorPageHasHomeLink() {
+        val response = restTemplate.getForEntity("/nonexistent.png", String::class.java)
+        assertTrue(response.statusCode.value() == 404)
+        val body = response.body ?: ""
+        assertTrue(body.contains("Go to Home") || body.contains("href=\"/\""), 
+            "Error page should have a link back to home")
+    }
 }
