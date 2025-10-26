@@ -184,6 +184,9 @@ All npm commands run through Gradle:
 # Install dependencies
 ./gradlew npmInstall
 
+# Install a package
+./gradlew npm_install_package-name
+
 # Run any npm script
 ./gradlew npm_run_<script>
 ```
@@ -227,9 +230,8 @@ Managed in `package.json`:
 3. Run `./gradlew build`
 
 **Frontend:**
-1. Run `npm install package-name` (via Gradle: `./gradlew npm_install_--save_package-name`)
-2. Or manually edit `package.json`
-3. Run `./gradlew npmInstall`
+1. Run `./gradlew npm_install_package-name` (or manually edit `package.json`)
+2. Run `./gradlew npmInstall` to ensure lock file is updated
 
 ## Docker Configuration (Jib)
 
@@ -275,7 +277,7 @@ jib {
     to {
         image = "gcr.io/project/image-name"
         credHelper {
-            helper = "gcr"  // or "ecr-login", "gcloud", etc.
+            helper = "gcloud"  // or "ecr-login", etc.
         }
     }
 }
@@ -413,9 +415,10 @@ lsof -i :3000
 ### GitHub Actions Example
 ```yaml
 - name: Setup Java
-  uses: actions/setup-java@v3
+  uses: actions/setup-java@v4
   with:
     java-version: '17'
+    distribution: 'temurin'
 
 - name: Build with Gradle
   run: ./gradlew build --no-daemon
