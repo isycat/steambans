@@ -301,7 +301,10 @@ tasks.register("dev") {
                 }
 
                 if (backendExit != 0 || frontendExit != 0) {
-                    throw GradleException("One or more dev servers failed")
+                    // Exclude exit code 130 (SIGINT/Ctrl+C) from errors
+                    if ((backendExit != 0 && backendExit != 130) || (frontendExit != 0 && frontendExit != 130)) {
+                        throw GradleException("One or more dev servers failed")
+                    }
                 }
             }
         } catch (_: InterruptedException) {
@@ -401,7 +404,7 @@ tasks.register("bootRunWithMockSteamApi") {
                 } catch (_: IllegalStateException) {
                     // Already shutting down, ignore
                 }
-                if (exitCode != 0 && exitCode != 130) {
+                if (exitCode != 0 && exitCode != 130) { // 130 = SIGINT (Ctrl+C)
                     throw GradleException("Backend failed with exit code $exitCode")
                 }
             }
@@ -526,7 +529,10 @@ tasks.register("devWithMockSteamApi") {
                 }
 
                 if (backendExit != 0 || frontendExit != 0) {
-                    throw GradleException("One or more dev servers failed")
+                    // Exclude exit code 130 (SIGINT/Ctrl+C) from errors
+                    if ((backendExit != 0 && backendExit != 130) || (frontendExit != 0 && frontendExit != 130)) {
+                        throw GradleException("One or more dev servers failed")
+                    }
                 }
             }
         } catch (_: InterruptedException) {
