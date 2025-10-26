@@ -62,7 +62,11 @@ src/
 # Run with mock backend (no API key needed)
 SPRING_PROFILES_ACTIVE=mock ./gradlew bootRun
 
-# Run with real API key
+# Development: Run both backend and frontend together (recommended)
+export STEAM_API_KEY=your-key-here
+./gradlew dev
+
+# Development: Run backend only
 export STEAM_API_KEY=your-key-here
 ./gradlew bootRun
 
@@ -101,9 +105,10 @@ docker run -p 8080:8080 -e STEAM_API_KEY=key steambans:latest
 ## Development Workflow
 
 ### Quick Start
-1. **IntelliJ IDEA**: See [INTELLIJ_SETUP.md](../docs/INTELLIJ_SETUP.md) for one-click setup
-2. **Command Line**: Run `./gradlew bootRun` (backend) and `./gradlew frontendDev` (frontend) in separate terminals
-3. **Testing**: Use `SPRING_PROFILES_ACTIVE=mock ./gradlew bootRun` to test without API key
+1. **Combined Dev Mode (Recommended)**: Run `./gradlew dev` to start both backend and frontend in one terminal
+2. **IntelliJ IDEA**: See [INTELLIJ_SETUP.md](../docs/INTELLIJ_SETUP.md) for one-click compound configuration
+3. **Separate Terminals**: Run `./gradlew bootRun` (backend) and `./gradlew frontendDev` (frontend) in separate terminals
+4. **Testing**: Use `SPRING_PROFILES_ACTIVE=mock ./gradlew bootRun` to test without API key
 
 ### Adding Features
 - **API Endpoint**: Create controller in `src/main/kotlin/com/isycat/steambans/controller/`, add tests
@@ -116,6 +121,23 @@ docker run -p 8080:8080 -e STEAM_API_KEY=key steambans:latest
 - **[MOCK_BACKEND.md](../docs/MOCK_BACKEND.md)** - Testing without API key
 - **[FRONTEND_DEV.md](../docs/FRONTEND_DEV.md)** - Frontend architecture
 - **[INTELLIJ_SETUP.md](../docs/INTELLIJ_SETUP.md)** - IDE setup
+
+## Gradle Tasks
+
+### Development Tasks
+- `dev` - Run both backend and frontend together in one terminal (recommended for development)
+- `bootRun` - Run Spring Boot backend only (port 8080)
+- `frontendDev` - Run Vite frontend dev server only (port 3000)
+
+### Build Tasks
+- `build` - Full production build (compiles frontend and backend, packages JAR)
+- `test` - Run test suite
+- `clean` - Clean build artifacts
+
+### Docker Tasks
+- `jibDockerBuild` - Build Docker image locally
+- `jib` - Build and push to container registry
+- `jibBuildTar` - Build Docker image as TAR file
 
 
 ## External References
