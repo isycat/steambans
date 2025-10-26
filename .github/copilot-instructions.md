@@ -60,11 +60,15 @@ src/
 ./gradlew build
 
 # Run with mock backend (no API key needed)
-SPRING_PROFILES_ACTIVE=mock ./gradlew bootRun
+./gradlew bootRunWithMockSteamApi
+# Alternative: SPRING_PROFILES_ACTIVE=mock ./gradlew bootRun
 
 # Development: Run both backend and frontend together (recommended)
 export STEAM_API_KEY=your-key-here
 ./gradlew dev
+
+# Development: Run both with mock Steam API (no API key needed)
+./gradlew devWithMockSteamApi
 
 # Development: Run backend only
 export STEAM_API_KEY=your-key-here
@@ -108,7 +112,7 @@ docker run -p 8080:8080 -e STEAM_API_KEY=key steambans:latest
 1. **Combined Dev Mode (Recommended)**: Run `./gradlew dev` to start both backend and frontend in one terminal
 2. **IntelliJ IDEA**: See [INTELLIJ_SETUP.md](../docs/INTELLIJ_SETUP.md) for one-click compound configuration
 3. **Separate Terminals**: Run `./gradlew bootRun` (backend) and `./gradlew frontendDev` (frontend) in separate terminals
-4. **Testing**: Use `SPRING_PROFILES_ACTIVE=mock ./gradlew bootRun` to test without API key
+4. **Testing**: Use `./gradlew bootRunWithMockSteamApi` or `./gradlew devWithMockSteamApi` to test without API key
 
 ### Adding Features
 - **API Endpoint**: Create controller in `src/main/kotlin/com/isycat/steambans/controller/`, add tests
@@ -126,7 +130,9 @@ docker run -p 8080:8080 -e STEAM_API_KEY=key steambans:latest
 
 ### Development Tasks
 - `dev` - Run both backend and frontend together in one terminal (recommended for development)
+- `devWithMockSteamApi` - Run both backend and frontend with mock Steam API (no API key needed)
 - `bootRun` - Run Spring Boot backend only (port 8080)
+- `bootRunWithMockSteamApi` - Run Spring Boot backend with mock Steam API (no API key needed)
 - `frontendDev` - Run Vite frontend dev server only (port 3000)
 
 ### Build Tasks

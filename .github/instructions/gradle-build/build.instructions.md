@@ -42,8 +42,14 @@ Frontend dependencies and npm scripts:
 # Run both backend and frontend together (recommended)
 ./gradlew dev
 
+# Run both with mock Steam API (no API key needed)
+./gradlew devWithMockSteamApi
+
 # Run backend only
 ./gradlew bootRun
+
+# Run backend with mock Steam API (no API key needed)
+./gradlew bootRunWithMockSteamApi
 
 # Run frontend dev server only
 ./gradlew frontendDev
@@ -116,6 +122,11 @@ export STEAM_API_KEY=your-key-here
 ./gradlew dev
 ```
 
+For testing without an API key:
+```bash
+./gradlew devWithMockSteamApi
+```
+
 **Implementation:**
 - Uses `ProcessBuilder` to spawn backend and frontend processes
 - Monitors both processes and streams their output
@@ -155,6 +166,22 @@ Runs Spring Boot application:
 - Uses application classpath
 - Picks up environment variables
 - Hot reload support (if configured)
+
+### `bootRunWithMockSteamApi` Task
+Runs Spring Boot backend with mock Steam API:
+- Same as `bootRun` but with `SPRING_PROFILES_ACTIVE=mock` set automatically
+- No Steam API key required
+- Useful for testing and development without external dependencies
+- Visit http://localhost:8080/gabelogannewell to test
+
+### `devWithMockSteamApi` Task
+Runs both backend and frontend with mock Steam API:
+- Same as `dev` task but with mock Steam API enabled
+- No Steam API key required
+- Backend runs with `SPRING_PROFILES_ACTIVE=mock`
+- Frontend runs on port 3000 with HMR
+- Backend runs on port 8080
+- Perfect for development and testing without Steam API key
 
 ## Node.js Configuration
 

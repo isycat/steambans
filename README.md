@@ -23,6 +23,10 @@ Steam VAC & Friends Checker - A Spring Boot application that checks Steam accoun
 ### Testing (No API Key Required)
 
 ```bash
+# Option 1: Using dedicated mock task (recommended)
+./gradlew bootRunWithMockSteamApi
+
+# Option 2: Using environment variable
 SPRING_PROFILES_ACTIVE=mock ./gradlew bootRun
 ```
 
@@ -32,9 +36,12 @@ Visit http://localhost:8080/gabelogannewell to see the test profile. See [Mock B
 
 **Option 1: Combined Development (Recommended)**
 ```bash
-# Run both backend and frontend in a single terminal
+# With real Steam API
 export STEAM_API_KEY=your-api-key-here
 ./gradlew dev
+
+# With mock Steam API (no API key needed)
+./gradlew devWithMockSteamApi
 ```
 
 Open http://localhost:3000 (frontend dev server with HMR)  
@@ -81,17 +88,19 @@ Open http://localhost:8080
 
 ```bash
 # Development
-./gradlew dev           # Run both backend and frontend together
-./gradlew bootRun       # Run backend only (Spring Boot)
-./gradlew frontendDev   # Run frontend dev server only (Vite)
+./gradlew dev                      # Run both backend and frontend together
+./gradlew devWithMockSteamApi      # Run both with mock Steam API (no API key)
+./gradlew bootRun                  # Run backend only (Spring Boot)
+./gradlew bootRunWithMockSteamApi  # Run backend only with mock Steam API
+./gradlew frontendDev              # Run frontend dev server only (Vite)
 
 # Building
-./gradlew build         # Full production build
-./gradlew test          # Run tests
+./gradlew build                    # Full production build
+./gradlew test                     # Run tests
 
 # Docker
-./gradlew jibDockerBuild # Build Docker image locally
-./gradlew jib            # Build and push to registry
+./gradlew jibDockerBuild           # Build Docker image locally
+./gradlew jib                      # Build and push to registry
 ```
 
 ## Running with Docker (Jib)
