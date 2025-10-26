@@ -5,6 +5,8 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.test.web.client.TestRestTemplate
 import org.springframework.test.context.TestPropertySource
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -157,5 +159,34 @@ class SteambansApplicationTests {
         // IndexController sets no-cache, no-store, must-revalidate for forwarded paths
         assertTrue(cacheControl.contains("no-cache") || cacheControl.contains("no-store"),
             "Cache-Control header should prevent caching, but was: '$cacheControl'")
+    }
+
+    @Test
+    fun errorPageReturns404StatusForNonExistentResource() {
+        val response = restTemplate.getForEntity("/nonexistent.png", String::class.java)
+        assertEquals(404, response.statusCode.value())
+    }
+
+    @Test
+    fun errorPageContainsCustomErrorContent() {
+        val response = restTemplate.getForEntity("/nonexistent.png", String::class.java)
+        assertEquals(404, response.statusCode.value())
+        val body = response.body ?: ""
+        // Check that the custom error page is returned, not the whitelabel
+        assertTrue(body.contains("404"), "Error page should contain status code")
+        assertTrue(body.contains("Page Not Found") || body.contains("page you're looking for"), 
+            "Error page should contain user-friendly error message")
+        // Should not contain whitelabel error page text
+        assertFalse(body.contains("Whitelabel Error Page"), 
+            "Should not display whitelabel error page")
+    }
+
+    @Test
+    fun errorPageHasHomeLink() {
+        val response = restTemplate.getForEntity("/nonexistent.png", String::class.java)
+        assertEquals(404, response.statusCode.value())
+        val body = response.body ?: ""
+        assertTrue(body.contains("Go to Home") || body.contains("href=\"/\""), 
+            "Error page should have a link back to home")
     }
 }
