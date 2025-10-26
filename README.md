@@ -30,9 +30,17 @@ Visit http://localhost:8080/gabelogannewell to see the test profile. See [Mock B
 
 ### Development
 
-**IntelliJ IDEA**: See [IntelliJ Setup Guide](docs/INTELLIJ_SETUP.md) for one-click setup.
+**Option 1: Combined Development (Recommended)**
+```bash
+# Run both backend and frontend in a single terminal
+export STEAM_API_KEY=your-api-key-here
+./gradlew dev
+```
 
-**Command Line**:
+Open http://localhost:3000 (frontend dev server with HMR)  
+Backend runs on http://localhost:8080
+
+**Option 2: Separate Terminals**
 ```bash
 # Terminal 1 - Backend
 export STEAM_API_KEY=your-api-key-here
@@ -43,6 +51,9 @@ export STEAM_API_KEY=your-api-key-here
 ```
 
 Open http://localhost:3000
+
+**Option 3: IntelliJ IDEA**  
+See [IntelliJ Setup Guide](docs/INTELLIJ_SETUP.md) for one-click compound run configuration.
 
 ### Production Build
 
@@ -65,6 +76,23 @@ Open http://localhost:8080
 - Java 17 or higher
 - Node.js/npm managed automatically by Gradle (no manual installation needed)
 - Steam Web API Key (get one at https://steamcommunity.com/dev/apikey)
+
+## Gradle Tasks
+
+```bash
+# Development
+./gradlew dev           # Run both backend and frontend together
+./gradlew bootRun       # Run backend only (Spring Boot)
+./gradlew frontendDev   # Run frontend dev server only (Vite)
+
+# Building
+./gradlew build         # Full production build
+./gradlew test          # Run tests
+
+# Docker
+./gradlew jibDockerBuild # Build Docker image locally
+./gradlew jib            # Build and push to registry
+```
 
 ## Running with Docker (Jib)
 
