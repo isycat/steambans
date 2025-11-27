@@ -15,8 +15,8 @@ export function parseSteamInput(raw: string): ParsedSteamInput {
             const kind: string = parts[0];
             const value: string = parts[1];
             if (kind === 'profiles') {
-                // Only accept legit SteamID64: 17 digits starting with 7656119
-                if (/^\d{17}$/.test(value) && value.startsWith('7656119')) {
+                // Only accept legit SteamID64: 17 digits starting with 76
+                if (/^76\d{15}$/.test(value)) {
                     return {type: 'steamid64', value};
                 }
                 throw new Error('Invalid Steam profiles URL. Expected a valid 17-digit SteamID64.');
