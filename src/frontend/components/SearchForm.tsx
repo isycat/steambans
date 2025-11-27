@@ -1,15 +1,15 @@
-import {useState, useEffect, useRef} from 'react';
-import type {ProfileSummary, FriendData, Friend, SteamPlayer, BanInfo, SteamID64} from '../types/steam';
-import {VanityName as toVanityName, BanCount as toBanCount, Days as toDays, Minutes as toMinutes} from '../types/steam';
-import {parseSteamInput, convertToSteamId64} from '../utils/steamParser';
+import {useEffect, useRef, useState} from 'react';
+import type {BanInfo, Friend, FriendData, ProfileSummary, SteamID64, SteamPlayer} from '../types/steam';
+import {BanCount as toBanCount, Days as toDays, Minutes as toMinutes, VanityName as toVanityName} from '../types/steam';
+import {convertToSteamId64, parseSteamInput} from '../utils/steamParser';
 import {
-    resolveVanityUrl,
-    getPlayerSummary,
-    getPlayerBans,
-    getFriendsList,
-    getPlayersBatch,
     getBansBatch,
-    getCS2Playtime
+    getCS2Playtime,
+    getFriendsList,
+    getPlayerBans,
+    getPlayersBatch,
+    getPlayerSummary,
+    resolveVanityUrl
 } from '../utils/steamApi';
 import {getFriends as getCachedFriends, setFriend as setCachedFriend} from '../utils/cache';
 
@@ -22,25 +22,25 @@ import {getFriends as getCachedFriends, setFriend as setCachedFriend} from '../u
 function extractSteamIdFromPath(path: string): string | null {
     // Remove trailing slash for easier matching
     const cleanPath = path.endsWith('/') ? path.slice(0, -1) : path;
-    
+
     // Match /id/vanityname format
     const vanityMatch = cleanPath.match(/^\/id\/([^\/]+)$/);
     if (vanityMatch && vanityMatch[1]) {
         return vanityMatch[1];
     }
-    
+
     // Match /profiles/steamid64 format
     const profilesMatch = cleanPath.match(/^\/profiles\/([^\/]+)$/);
     if (profilesMatch && profilesMatch[1]) {
         return profilesMatch[1];
     }
-    
+
     // Match single segment format /{steamid}
     const singleMatch = cleanPath.match(/^\/([^\/]+)$/);
     if (singleMatch && singleMatch[1] && singleMatch[1] !== 'index.html') {
         return singleMatch[1];
     }
-    
+
     return null;
 }
 
@@ -65,9 +65,7 @@ function SearchForm({status, onStatusChange, onProfileLoad, onFriendsLoad, onLoa
                 setInput(steamId);
                 hasAutoChecked.current = true;
                 // Trigger check after a short delay to ensure state is set
-                setTimeout(() => {
-                    doCheck(steamId);
-                }, 100);
+                setTimeout(() => doCheck(steamId), 100);
             }
         }
     }, []);
@@ -82,7 +80,7 @@ function SearchForm({status, onStatusChange, onProfileLoad, onFriendsLoad, onLoa
             } else {
                 // Navigated to root - clear the form
                 setInput('');
-                onStatusChange({ message: '—', kind: 'info' });
+                onStatusChange({message: '—', kind: 'info'});
                 onProfileLoad(null as any);
                 onFriendsLoad([]);
             }
@@ -162,13 +160,16 @@ function SearchForm({status, onStatusChange, onProfileLoad, onFriendsLoad, onLoa
                         getBansBatch(missing),
                     ]);
 
-                    const playerMap: Map<SteamID64, SteamPlayer> = new Map(players.map((p: SteamPlayer) => [p.steamid, p]));
+                    const playerMap: Map<SteamID64, SteamPlayer> = new Map(players.map((p: SteamPlayer) => [
+                        p.steamid,
+                        p
+                    ]));
                     const bansMap: Map<SteamID64, BanInfo> = new Map(bansList.map((b: BanInfo) => [b.SteamId, b]));
 
                     for (const id of missing) {
                         const player: SteamPlayer | undefined = playerMap.get(id);
                         const bans: BanInfo | undefined = bansMap.get(id);
-                        
+
                         // Use player data from API if available, otherwise create fallback
                         // If player exists but is missing personaname, default to 'Unknown'
                         const friendPlayer: SteamPlayer = player ? {
@@ -182,7 +183,7 @@ function SearchForm({status, onStatusChange, onProfileLoad, onFriendsLoad, onLoa
                             avatarmedium: '',
                             avatarfull: '',
                         };
-                        
+
                         const friendBans: BanInfo = bans || {
                             SteamId: id,
                             CommunityBanned: false,
@@ -192,7 +193,7 @@ function SearchForm({status, onStatusChange, onProfileLoad, onFriendsLoad, onLoa
                             NumberOfGameBans: toBanCount(0),
                             EconomyBan: 'none',
                         };
-                        
+
                         const friendData: FriendData = {player: friendPlayer, bans: friendBans};
                         friendsData.push(friendData);
                         setCachedFriend(id, friendData);
@@ -200,7 +201,8 @@ function SearchForm({status, onStatusChange, onProfileLoad, onFriendsLoad, onLoa
                 }
 
                 const vacCount: number = friendsData.filter((f: FriendData): boolean => f.bans.VACBanned).length;
-                const gameCount: number = friendsData.filter((f: FriendData): boolean => f.bans.NumberOfGameBans > 0).length;
+                const gameCount: number = friendsData.filter((f: FriendData): boolean => f.bans.NumberOfGameBans >
+                    0).length;
 
                 summary.friendVacCount = toBanCount(vacCount);
                 summary.friendGameCount = toBanCount(gameCount);
@@ -260,7 +262,9 @@ function SearchForm({status, onStatusChange, onProfileLoad, onFriendsLoad, onLoa
 
             <div className="text-sm text-secondary">
         <span
-            className={status.kind === 'error' ? 'text-rose-700 dark:text-rose-400' : status.kind === 'warn' ? 'text-amber-700 dark:text-amber-400' : ''}>
+            className={status.kind === 'error' ? 'text-rose-700 dark:text-rose-400' : status.kind === 'warn'
+                ? 'text-amber-700 dark:text-amber-400'
+                : ''}>
           {status.message}
         </span>
             </div>
