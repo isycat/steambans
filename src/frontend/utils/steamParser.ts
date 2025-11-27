@@ -14,8 +14,12 @@ export function parseSteamInput(raw: string): ParsedSteamInput {
             const parts: string[] = u.pathname.split('/').filter(Boolean);
             const kind: string = parts[0];
             const value: string = parts[1];
-            if (kind === 'profiles' && /^\d{17}$/.test(value)) {
-                return {type: 'steamid64', value};
+            if (kind === 'profiles') {
+                // Only accept legit SteamID64: 17 digits starting with 7656119
+                if (/^\d{17}$/.test(value) && value.startsWith('7656119')) {
+                    return {type: 'steamid64', value};
+                }
+                throw new Error('Invalid Steam profiles URL. Expected a valid 17-digit SteamID64.');
             }
             if (kind === 'id' && value) {
                 return {type: 'vanity', value};
@@ -26,10 +30,20 @@ export function parseSteamInput(raw: string): ParsedSteamInput {
     }
 
     // SteamID64
-    if (/^\d{17}$/.test(str)) return {type: 'steamid64', value: str};
+    if (/^76\d{15}$/.test(str)) return {type: 'steamid64', value: str};
 
     // SteamID32 (e.g., 123456)
-    if (/^\d+$/.test(str)) return {type: 'steamid32', value: str};
+    if (/^\d+$/.test(str)) {
+        // Treat as SteamID32 only if within unsigned 32-bit range (0..4294967295)
+        try {
+            const n: bigint = BigInt(str);
+            if (n >= 0n && n <= 4294967295n) {
+                return {type: 'steamid32', value: str};
+            }
+        } catch {
+            // fall through to vanity
+        }
+    }
 
     // Old SteamID format (e.g., STEAM_0:1:123456 or STEAM_1:0:123456)
     const oldMatch: RegExpMatchArray | null = str.match(/^STEAM_([01]):([01]):(\d+)$/i);

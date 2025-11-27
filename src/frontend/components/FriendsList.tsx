@@ -60,7 +60,9 @@ function FriendsList({friends, mainProfile}: FriendsListProps) {
             </div>
             <ul className="friend-list-container">
                 {sortedFriends.map((friend) => (
-                    <FriendListItem key={friend.player.steamid} friend={friend} mainProfile={mainProfile}/>
+                    <FriendListItem key={friend.player.steamid}
+                                    friend={friend}
+                                    mainProfile={mainProfile}/>
                 ))}
             </ul>
         </>
