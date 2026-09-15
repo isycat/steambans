@@ -22,22 +22,49 @@ export function getYearsBetween(fromDate: Date, toDate: Date = new Date()): numb
     return years;
 }
 
+function getMonthsBetween(fromDate: Date, toDate: Date = new Date()): number {
+    let months = (toDate.getFullYear() - fromDate.getFullYear()) * 12 + (toDate.getMonth() - fromDate.getMonth());
+
+    if (toDate.getDate() < fromDate.getDate()) {
+        months--;
+    }
+
+    return months;
+}
+
+export function getAccountAgeLabel(fromDate: Date, toDate: Date = new Date()): string {
+    const months = getMonthsBetween(fromDate, toDate);
+
+    if (months < 1) {
+        return '<1 month';
+    }
+
+    if (months < 12) {
+        return `${months} month${months !== 1 ? 's' : ''}`;
+    }
+
+    const years = Math.round(months / 12);
+    return `${years} year${years !== 1 ? 's' : ''}`;
+}
+
 /**
  * Format a Unix timestamp as a date with age in years.
  * 
  * @param timestamp - Unix timestamp in seconds
  * @returns Formatted string like "Jan 15, 2020 (4 years)"
  */
-export function formatDateWithAge(timestamp: number): string {
+export function formatDateWithAge(timestamp: number, toDate: Date = new Date()): string {
     const date = new Date(timestamp * 1000);
-    const years = getYearsBetween(date);
+    const ageLabel = getAccountAgeLabel(date, toDate);
     const formattedDate = date.toLocaleDateString('en-US', {
         year: 'numeric',
         month: 'short',
         day: 'numeric',
     });
-    return `${formattedDate} (${years} years)`;
+    return `${formattedDate} (${ageLabel})`;
 }
+
+export type SmurfMatchType = 'direct' | 'recent' | null;
 
 /**
  * Check if two names are similar enough to be considered potential smurfs.
@@ -97,9 +124,19 @@ function areNamesSimilar(name1: string, name2: string): boolean {
  * @param mainProfile - The main profile to compare against
  * @returns true if the friend is potentially a smurf
  */
-export function isPotentialSmurf(friend: FriendData, mainProfile: ProfileSummary): boolean {
-    // Currently only compares names, but this function can be extended
-    // to compare other attributes like account age, CS2 playtime, etc.
-    return areNamesSimilar(friend.player.personaname, mainProfile.persona);
+export function getSmurfMatchType(friend: FriendData, mainProfile: ProfileSummary): SmurfMatchType {
+    if (areNamesSimilar(friend.player.personaname, mainProfile.persona)) {
+        return 'direct';
+    }
+
+    const recentNames = mainProfile.recentNames || [];
+    if (recentNames.some((name) => areNamesSimilar(friend.player.personaname, name))) {
+        return 'recent';
+    }
+
+    return null;
 }
 
+export function isPotentialSmurf(friend: FriendData, mainProfile: ProfileSummary): boolean {
+    return getSmurfMatchType(friend, mainProfile) !== null;
+}

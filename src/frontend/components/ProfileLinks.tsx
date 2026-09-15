@@ -26,6 +26,12 @@ function ProfileLinks({steamId64}: ProfileLinksProps) {
                 alt="CSStats.gg"
             />
             <ExternalLinkButton
+                href={`https://cstracker.gg/profile/${steamId64}`}
+                title="CSTracker.gg"
+                iconUrl="https://cstracker.gg/favicon.ico"
+                alt="CSTracker.gg"
+            />
+            <ExternalLinkButton
                 href={`https://leetify.com/app/profile/${steamId64}`}
                 title="Leetify"
                 iconUrl="https://leetify.com/favicon.ico"
