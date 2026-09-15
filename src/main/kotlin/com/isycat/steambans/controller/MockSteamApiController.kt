@@ -196,6 +196,7 @@ class MockSteamApiController {
                     val friendName = when (index) {
                         3 -> "Gabe_2" // Friend 4 - name variant
                         5 -> "GabeNewell" // Friend 6 - name variant
+                        6 -> "The Gabester" // Friend 7 - matches recent name only
                         else -> "Test Friend ${index + 1}"
                     }
                     """
@@ -247,6 +248,26 @@ class MockSteamApiController {
                 }
             }
         """.trimIndent())
+    }
+
+    @GetMapping("/ISteamUser/GetPlayerAliases/v1/", produces = [MediaType.APPLICATION_JSON_VALUE])
+    fun getPlayerAliases(@RequestParam steamid: String): ResponseEntity<String> {
+        return when (steamid) {
+            testSteamId -> ResponseEntity.ok("""
+                {
+                    "response": {
+                        "aliases": ["The Gabester", "gaben-dev", "gaben_old"]
+                    }
+                }
+            """.trimIndent())
+            else -> ResponseEntity.ok("""
+                {
+                    "response": {
+                        "aliases": []
+                    }
+                }
+            """.trimIndent())
+        }
     }
 
     @GetMapping("/ISteamUser/GetPlayerBans/v1/", produces = [MediaType.APPLICATION_JSON_VALUE])
