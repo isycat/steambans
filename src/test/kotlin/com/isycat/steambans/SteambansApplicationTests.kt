@@ -110,6 +110,17 @@ class SteambansApplicationTests {
     }
 
     @Test
+    fun mockSteamApiGetPlayerAliases() {
+        val response = restTemplate.getForEntity(
+            "/steamapi/ISteamUser/GetPlayerAliases/v1/?steamid=76561197960287930",
+            String::class.java
+        )
+        assertTrue(response.statusCode.is2xxSuccessful)
+        assertTrue(response.body?.contains("The Gabester") ?: false)
+        assertTrue(response.body?.contains("aliases") ?: false)
+    }
+
+    @Test
     fun mockSteamApiGetPlayerBans() {
         val response = restTemplate.getForEntity(
             "/steamapi/ISteamUser/GetPlayerBans/v1/?steamids=76561197960287930",

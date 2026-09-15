@@ -20,7 +20,11 @@
     }
 
     .badge-smurf {
-        @apply badge bg-cyan-100 text-cyan-700 ring-1 ring-cyan-200;
+        @apply badge bg-sky-100 text-sky-700 ring-1 ring-sky-200;
+    }
+
+    .badge-smurf-recent {
+        @apply badge bg-sky-50 text-sky-600 ring-1 ring-sky-200;
     }
 
     .spinner {
