@@ -1,6 +1,6 @@
 import Badge from './Badge';
 import type {FriendData, ProfileSummary} from '../types/steam';
-import {isPotentialSmurf} from '../utils/dateUtils';
+import {getSmurfMatchType} from '../utils/dateUtils';
 
 interface FriendListItemProps {
     friend: FriendData;
@@ -8,7 +8,7 @@ interface FriendListItemProps {
 }
 
 function FriendListItem({friend, mainProfile}: FriendListItemProps) {
-    const isSmurf = isPotentialSmurf(friend, mainProfile);
+    const smurfMatchType = getSmurfMatchType(friend, mainProfile);
     
     return (
         <li>
@@ -37,8 +37,15 @@ function FriendListItem({friend, mainProfile}: FriendListItemProps) {
                     {friend.bans.NumberOfGameBans > 0 && (
                         <Badge variant="game" title="Game ban present">Game Ban</Badge>
                     )}
-                    {isSmurf && (
-                        <Badge variant="smurf" title="Name matches or is similar to main profile">Potential Smurf</Badge>
+                    {smurfMatchType === 'direct' && (
+                        <Badge variant="smurf" title="Current name matches or is similar to the viewed profile name">
+                            Potential Smurf
+                        </Badge>
+                    )}
+                    {smurfMatchType === 'recent' && (
+                        <Badge variant="smurf-recent" title="Current name matches one of the viewed profile's recent names">
+                            Recent Name Match
+                        </Badge>
                     )}
                 </div>
             </a>

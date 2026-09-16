@@ -1,5 +1,7 @@
 package com.isycat.steambans.controller
 
+import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
+import com.fasterxml.jackson.module.kotlin.readValue
 import com.isycat.steambans.service.SteamApiService
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Value
@@ -18,8 +20,14 @@ class SteamApiProxyController(
     private val steamApiService: SteamApiService
 ) {
     private val logger = LoggerFactory.getLogger(SteamApiProxyController::class.java)
+    private val objectMapper = jacksonObjectMapper()
 
     private val steamApiBase = "https://api.steampowered.com"
+    private val steamCommunityBase = "https://steamcommunity.com/profiles"
+
+    data class SteamAliasEntry(
+        val newname: String? = null,
+    )
 
     @GetMapping("/**")
     fun proxyGet(
@@ -56,6 +64,43 @@ class SteamApiProxyController(
             ResponseEntity
                 .status(HttpStatus.BAD_GATEWAY)
                 .body("{\"error\": \"Unable to reach Steam API. The service may be down or experiencing issues.\"}")
+        } catch (e: Exception) {
+            logger.error("Unknown internal error ${HttpStatus.INTERNAL_SERVER_ERROR}", e)
+            ResponseEntity
+                .status(HttpStatus.INTERNAL_SERVER_ERROR)
+                .body("Error proxying request: ${e.message}")
+        }
+    }
+
+    @GetMapping("/ISteamUser/GetPlayerAliases/v1/")
+    fun getPlayerAliases(@RequestParam steamid: String): ResponseEntity<String> {
+        val url = "$steamCommunityBase/$steamid/ajaxaliases"
+
+        return try {
+            val response = steamApiService.callSteamApi(url)
+            val aliases = objectMapper.readValue<List<SteamAliasEntry>>(response.body ?: "[]")
+                .mapNotNull { it.newname?.trim()?.takeIf(String::isNotEmpty) }
+                .distinct()
+
+            ResponseEntity.ok(
+                objectMapper.writeValueAsString(
+                    mapOf("response" to mapOf("aliases" to aliases)),
+                ),
+            )
+        } catch (e: HttpClientErrorException) {
+            ResponseEntity
+                .status(e.statusCode)
+                .body(e.responseBodyAsString)
+        } catch (e: HttpServerErrorException) {
+            logger.error("Internal error ${e.statusCode}", e)
+            ResponseEntity
+                .status(e.statusCode)
+                .body(e.responseBodyAsString)
+        } catch (e: org.springframework.web.client.ResourceAccessException) {
+            logger.error("Failed to connect to Steam Community", e)
+            ResponseEntity
+                .status(HttpStatus.BAD_GATEWAY)
+                .body("{\"error\": \"Unable to reach Steam Community. The service may be down or experiencing issues.\"}")
         } catch (e: Exception) {
             logger.error("Unknown internal error ${HttpStatus.INTERNAL_SERVER_ERROR}", e)
             ResponseEntity

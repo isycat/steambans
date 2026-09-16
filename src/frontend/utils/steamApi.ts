@@ -29,6 +29,12 @@ interface OwnedGamesResponse {
     };
 }
 
+interface AliasesResponse {
+    response: {
+        aliases?: string[];
+    };
+}
+
 export async function resolveVanityUrl(vanityName: VanityName): Promise<SteamID64> {
     try {
         const res: Response = await fetch(`${API_BASE}/ISteamUser/ResolveVanityURL/v0001/?vanityurl=${encodeURIComponent(
@@ -81,6 +87,23 @@ export async function getPlayerSummary(steamId64: SteamID64): Promise<SteamPlaye
             throw new Error('Unable to connect to backend server. Please check if the server is running.');
         }
         throw err;
+    }
+}
+
+export async function getRecentNames(steamId64: SteamID64): Promise<string[]> {
+    try {
+        const res: Response = await fetch(`${API_BASE}/ISteamUser/GetPlayerAliases/v1/?steamid=${steamId64}`);
+
+        if (!res.ok) {
+            console.warn(`Failed to fetch recent names: ${res.status} ${res.statusText}`);
+            return [];
+        }
+
+        const data: AliasesResponse = await res.json();
+        return data.response?.aliases || [];
+    } catch (err: unknown) {
+        console.warn('Error fetching recent names:', err);
+        return [];
     }
 }
 
@@ -315,4 +338,3 @@ export async function getFriendsOfFriends(
 
     return result;
 }
-

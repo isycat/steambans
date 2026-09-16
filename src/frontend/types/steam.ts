@@ -56,6 +56,7 @@ export interface ProfileSummary {
     id64: SteamID64;
     persona: string;
     profileUrl: string;
+    recentNames?: string[];
     vacBanned: boolean;
     vacBans: BanCount;
     daysSinceLastBan: Days;

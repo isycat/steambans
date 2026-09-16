@@ -1,9 +1,10 @@
+import {useMemo} from 'react';
 import ProfileLinks from './ProfileLinks';
 import BanStatusDisplay from './BanStatusDisplay';
 import FriendsList from './FriendsList';
 import Badge from './Badge';
 import type {ProfileSummary, FriendData} from '../types/steam';
-import {getYearsBetween, isPotentialSmurf} from '../utils/dateUtils';
+import {formatDateWithAge, getSmurfMatchType} from '../utils/dateUtils';
 
 interface ProfileSectionProps {
     summary: ProfileSummary | null;
@@ -12,13 +13,27 @@ interface ProfileSectionProps {
 }
 
 function ProfileSection({summary, friends, isLoading}: ProfileSectionProps) {
-    // Check if any friend has a similar name to the main profile
-    const hasSimilarNamedFriend = summary && friends.some(friend => 
-        isPotentialSmurf(friend, summary)
-    );
-    
+    const smurfBadgeVariant = useMemo(() => {
+        if (!summary) {
+            return null;
+        }
+
+        const matchTypes = friends.map((friend) => getSmurfMatchType(friend, summary));
+        if (matchTypes.includes('direct')) {
+            return 'smurf';
+        }
+        if (matchTypes.includes('recent')) {
+            return 'smurf-recent';
+        }
+
+        return null;
+    }, [friends, summary]);
+
+    const formatSummaryPercentage = (count: number, total: number) =>
+        total > 0 ? ` (${Math.round((count / total) * 100)}%)` : '';
+
     const generateTextSummary = (summary: ProfileSummary): string => {
-        let text: string = `${summary.id64} summary:`;
+        let text: string = `${summary.id64}:`;
 
         // Ban status
         if (summary.vacBanned || summary.gameBans > 0) {
@@ -40,31 +55,25 @@ function ProfileSection({summary, friends, isLoading}: ProfileSectionProps) {
         if (summary.timeCreated) {
             const date: Date = new Date(summary.timeCreated * 1000);
             const formattedDate: string = date.toLocaleDateString('en-US', {year: 'numeric', month: 'short', day: 'numeric'});
-            text += `, created ${formattedDate}`;
-        }
-
-        // CS2 playtime
-        if (summary.cs2PlaytimeMinutes !== undefined && summary.cs2PlaytimeMinutes > 0) {
-            const hours: number = Math.floor(summary.cs2PlaytimeMinutes / 60);
-            if (hours < 1) {
-                text += `, ${summary.cs2PlaytimeMinutes} mins CS2`;
-            } else {
-                text += `, ${hours.toLocaleString()} hrs CS2`;
-            }
+            text += `, created ${formattedDate.replace(',', '')}`;
         }
 
         // Friends info
         const friendBanParts = [];
         if (summary.friendVacCount > 0) {
-            friendBanParts.push(`${summary.friendVacCount} VAC ban${summary.friendVacCount !== 1 ? 's' : ''}`);
+            friendBanParts.push(
+                `${summary.friendVacCount} VAC ban${summary.friendVacCount !== 1 ? 's' : ''}` +
+                formatSummaryPercentage(summary.friendVacCount, summary.friendCount),
+            );
         }
         if (summary.friendGameCount > 0) {
-            friendBanParts.push(`${summary.friendGameCount} Game Ban${summary.friendGameCount !== 1 ? 's' : ''}`);
+            friendBanParts.push(
+                `${summary.friendGameCount} Game Ban${summary.friendGameCount !== 1 ? 's' : ''}` +
+                formatSummaryPercentage(summary.friendGameCount, summary.friendCount),
+            );
         }
 
-        const friendInfo = `${summary.friendCount} friend${summary.friendCount !== 1 ? 's' : ''} listed` +
-            (friendBanParts.length > 0 ? ` (${friendBanParts.join(', ')})` : '');
-        text += `, ${friendInfo}`;
+        text += `. Friends: ${friendBanParts.length > 0 ? friendBanParts.join(', ') : 'No bans listed'}`;
 
         return text;
     };
@@ -86,10 +95,7 @@ function ProfileSection({summary, friends, isLoading}: ProfileSectionProps) {
 
     const formatAccountAge = (timestamp?: number) => {
         if (!timestamp) return '—';
-        const date = new Date(timestamp * 1000);
-        const years = getYearsBetween(date);
-        const formattedDate = date.toLocaleDateString('en-US', {year: 'numeric', month: 'short', day: 'numeric'});
-        return `${formattedDate} (${years} years)`;
+        return formatDateWithAge(timestamp);
     };
 
     const formatPlaytime = (minutes?: number) => {
@@ -111,6 +117,28 @@ function ProfileSection({summary, friends, isLoading}: ProfileSectionProps) {
                     >
                         {summary?.persona || 'Account Summary'}
                     </a>
+                    {summary && summary.recentNames && summary.recentNames.length > 0 && (
+                        <details className="relative shrink-0">
+                            <summary
+                                className="list-none cursor-pointer text-muted hover:text-gray-700 dark:hover:text-gray-200"
+                                title="Recent names"
+                            >
+                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2"
+                                          d="M19 9l-7 7-7-7"/>
+                                </svg>
+                            </summary>
+                            <div className="absolute left-0 top-full z-10 mt-2 min-w-48 rounded-lg border border-gray-200 bg-white p-2 text-sm shadow-lg dark:border-gray-700 dark:bg-gray-800">
+                                <ul className="space-y-1">
+                                    {summary.recentNames.map((name) => (
+                                        <li key={name} className="text-secondary whitespace-nowrap">
+                                            {name}
+                                        </li>
+                                    ))}
+                                </ul>
+                            </div>
+                        </details>
+                    )}
                 </div>
                 {summary && <ProfileLinks steamId64={summary.id64}/>}
             </div>
@@ -118,8 +146,15 @@ function ProfileSection({summary, friends, isLoading}: ProfileSectionProps) {
             {/* Badge row directly below title */}
             {summary && (
                 <div className="flex gap-1 flex-wrap mt-2">
-                    {hasSimilarNamedFriend && (
-                        <Badge variant="smurf" title="Has friend(s) with similar name">Smurf?</Badge>
+                    {smurfBadgeVariant && (
+                        <Badge
+                            variant={smurfBadgeVariant}
+                            title={smurfBadgeVariant === 'smurf'
+                                ? 'Has friend(s) with current names similar to this profile'
+                                : 'Has friend(s) matching one of this profile’s recent names'}
+                        >
+                            Smurf?
+                        </Badge>
                     )}
                     <BanStatusDisplay summary={summary}/>
                 </div>

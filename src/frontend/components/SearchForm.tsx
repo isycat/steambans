@@ -7,6 +7,7 @@ import {
     getCS2Playtime,
     getFriendsList,
     getPlayerBans,
+    getRecentNames,
     getPlayersBatch,
     getPlayerSummary,
     resolveVanityUrl
@@ -110,11 +111,19 @@ function SearchForm({status, onStatusChange, onProfileLoad, onFriendsLoad, onLoa
             }
 
             onStatusChange({message: 'Fetching profile...', kind: 'info'});
-            const [player, bans, cs2Playtime]: [SteamPlayer, BanInfo, number | undefined] = await Promise.all([
+            const [player, bans, cs2Playtime, recentNames]: [SteamPlayer, BanInfo, number | undefined, string[]] = await Promise.all([
                 getPlayerSummary(steamId64),
                 getPlayerBans(steamId64),
                 getCS2Playtime(steamId64),
+                getRecentNames(steamId64),
             ]);
+            const normalizedRecentNames = recentNames
+                .map((name) => name.trim())
+                .filter((name, index, names) =>
+                    name.length > 0 &&
+                    name.toLowerCase() !== player.personaname.toLowerCase() &&
+                    names.findIndex((entry) => entry.toLowerCase() === name.toLowerCase()) === index,
+                );
 
             const cs2PlaytimeTyped = cs2Playtime !== undefined ? toMinutes(cs2Playtime) : undefined;
 
@@ -131,6 +140,7 @@ function SearchForm({status, onStatusChange, onProfileLoad, onFriendsLoad, onLoa
                 id64: steamId64,
                 persona: player.personaname,
                 profileUrl: player.profileurl,
+                recentNames: normalizedRecentNames,
                 vacBanned: bans.VACBanned,
                 vacBans: bans.NumberOfVACBans,
                 daysSinceLastBan: bans.DaysSinceLastBan,
