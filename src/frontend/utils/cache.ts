@@ -1,4 +1,5 @@
 import type {FriendData, SteamID64, Friend} from '../types/steam';
+import {createFriendData} from './friendData';
 
 // CACHE_VERSION: Increment this whenever the cache schema or usage changes.
 // This will automatically clear the cache for all users to prevent compatibility issues.
@@ -111,7 +112,7 @@ export function setFriend(steamId64: SteamID64, friendData: FriendData): void {
 
         const cacheEntry: CacheEntry = {
             timestamp,
-            data: friendData,
+            data: createFriendData(steamId64, friendData.player, friendData.bans),
         };
         localStorage.setItem(getCacheKey(steamId64), JSON.stringify(cacheEntry));
         addToIndex(steamId64, timestamp);
@@ -134,7 +135,7 @@ export function getFriend(steamId64: SteamID64): FriendData | null {
             return null;
         }
 
-        return cacheEntry.data;
+        return createFriendData(steamId64, cacheEntry.data?.player, cacheEntry.data?.bans);
     } catch (e: unknown) {
         console.warn('Failed to read cache:', e);
         return null;

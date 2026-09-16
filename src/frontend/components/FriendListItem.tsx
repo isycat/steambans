@@ -1,6 +1,7 @@
 import Badge from './Badge';
 import type {FriendData, ProfileSummary} from '../types/steam';
 import {getSmurfMatchType} from '../utils/dateUtils';
+import {getFriendPersonaName} from '../utils/friendData';
 
 interface FriendListItemProps {
     friend: FriendData;
@@ -9,6 +10,7 @@ interface FriendListItemProps {
 
 function FriendListItem({friend, mainProfile}: FriendListItemProps) {
     const smurfMatchType = getSmurfMatchType(friend, mainProfile);
+    const personaName = getFriendPersonaName(friend);
     
     return (
         <li>
@@ -18,7 +20,7 @@ function FriendListItem({friend, mainProfile}: FriendListItemProps) {
             >
                 <div className="min-w-0 flex flex-col">
                     <span className="friend-name block font-medium truncate hover:underline pointer-events-none">
-                        {friend.player.personaname}
+                        {personaName}
                     </span>
                     <a
                         href={`https://steamcommunity.com/profiles/${friend.player.steamid}`}

@@ -1,4 +1,5 @@
 import type {FriendData, ProfileSummary} from '../types/steam';
+import {getFriendPersonaName} from './friendData';
 
 /**
  * Calculate the number of full years between two dates.
@@ -125,12 +126,14 @@ function areNamesSimilar(name1: string, name2: string): boolean {
  * @returns true if the friend is potentially a smurf
  */
 export function getSmurfMatchType(friend: FriendData, mainProfile: ProfileSummary): SmurfMatchType {
-    if (areNamesSimilar(friend.player.personaname, mainProfile.persona)) {
+    const personaName = getFriendPersonaName(friend);
+
+    if (areNamesSimilar(personaName, mainProfile.persona)) {
         return 'direct';
     }
 
     const recentNames = mainProfile.recentNames || [];
-    if (recentNames.some((name) => areNamesSimilar(friend.player.personaname, name))) {
+    if (recentNames.some((name) => areNamesSimilar(personaName, name))) {
         return 'recent';
     }
 

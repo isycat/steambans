@@ -2,6 +2,7 @@ import Badge from './Badge';
 import FriendListItem from './FriendListItem';
 import type {FriendData, ProfileSummary} from '../types/steam';
 import {getSmurfMatchType} from '../utils/dateUtils';
+import {getFriendPersonaName} from '../utils/friendData';
 
 interface FriendsListProps {
     friends: FriendData[];
@@ -32,7 +33,7 @@ function FriendsList({friends, mainProfile}: FriendsListProps) {
         if (smurfRankDiff !== 0) return smurfRankDiff;
 
         // Finally alphabetically
-        return a.player.personaname.localeCompare(b.player.personaname);
+        return getFriendPersonaName(a).localeCompare(getFriendPersonaName(b));
     });
 
     if (friends.length === 0) {

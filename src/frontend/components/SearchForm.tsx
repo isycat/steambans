@@ -3,6 +3,7 @@ import type {BanInfo, Friend, FriendData, ProfileSummary, SteamID64, SteamPlayer
 import {BanCount as toBanCount, Days as toDays, Minutes as toMinutes, VanityName as toVanityName} from '../types/steam';
 import {convertToSteamId64, parseSteamInput} from '../utils/steamParser';
 import {
+    createFriendData,
     getBansBatch,
     getCS2Playtime,
     getFriendsList,
@@ -179,32 +180,7 @@ function SearchForm({status, onStatusChange, onProfileLoad, onFriendsLoad, onLoa
                     for (const id of missing) {
                         const player: SteamPlayer | undefined = playerMap.get(id);
                         const bans: BanInfo | undefined = bansMap.get(id);
-
-                        // Use player data from API if available, otherwise create fallback
-                        // If player exists but is missing personaname, default to 'Unknown'
-                        const friendPlayer: SteamPlayer = player ? {
-                            ...player,
-                            personaname: player.personaname || 'Unknown',
-                        } : {
-                            steamid: id,
-                            personaname: 'Unknown',
-                            profileurl: `https://steamcommunity.com/profiles/${id}`,
-                            avatar: '',
-                            avatarmedium: '',
-                            avatarfull: '',
-                        };
-
-                        const friendBans: BanInfo = bans || {
-                            SteamId: id,
-                            CommunityBanned: false,
-                            VACBanned: false,
-                            NumberOfVACBans: toBanCount(0),
-                            DaysSinceLastBan: toDays(0),
-                            NumberOfGameBans: toBanCount(0),
-                            EconomyBan: 'none',
-                        };
-
-                        const friendData: FriendData = {player: friendPlayer, bans: friendBans};
+                        const friendData: FriendData = createFriendData(id, player, bans);
                         friendsData.push(friendData);
                         setCachedFriend(id, friendData);
                     }

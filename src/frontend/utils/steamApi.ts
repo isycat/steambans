@@ -1,6 +1,7 @@
 import type {SteamPlayer, BanInfo, Friend, SteamID64, VanityName, OwnedGame, Minutes, FriendData} from '../types/steam';
-import {SteamID64 as toSteamID64, Minutes as toMinutes, BanCount as toBanCount, Days as toDays} from '../types/steam';
+import {SteamID64 as toSteamID64, Minutes as toMinutes} from '../types/steam';
 import {getFriends as getCachedFriends, setFriend as setCachedFriend, getFriendsList as getCachedFriendsList, setFriendsList as setCachedFriendsList} from './cache';
+import {createFriendData} from './friendData';
 
 const API_BASE = '/steamapi';
 const BATCH_SIZE = 50;
@@ -311,17 +312,7 @@ export async function getFriendsOfFriends(
                 // Combine into FriendData and cache it
                 players.forEach(player => {
                     const banInfo = bans.find(b => b.SteamId === player.steamid);
-                    const data: FriendData = {
-                        player, bans: banInfo || {
-                            SteamId: player.steamid,
-                            CommunityBanned: false,
-                            VACBanned: false,
-                            NumberOfVACBans: toBanCount(0),
-                            DaysSinceLastBan: toDays(0),
-                            NumberOfGameBans: toBanCount(0),
-                            EconomyBan: 'none',
-                        },
-                    };
+                    const data: FriendData = createFriendData(player.steamid, player, banInfo);
                     friendData.push(data);
                     setCachedFriend(player.steamid, data);
                 });

@@ -2,6 +2,7 @@ import {useState, useEffect} from 'react';
 import NetworkGraph from '../components/NetworkGraph';
 import type {ProfileSummary, FriendData, SteamID64} from '../types/steam';
 import {
+    createFriendData,
     getPlayerSummary,
     getPlayerBans,
     getFriendsList,
@@ -9,7 +10,7 @@ import {
     getBansBatch,
     getCS2Playtime
 } from '../utils/steamApi';
-import {SteamID64 as toSteamID64, BanCount as toBanCount, Days as toDays} from '../types/steam';
+import {SteamID64 as toSteamID64, BanCount as toBanCount} from '../types/steam';
 import {getFriends as getCachedFriends, setFriend as setCachedFriend} from '../utils/cache';
 
 /**
@@ -84,10 +85,7 @@ function NetworkPage() {
                     ]);
                     
                     // Cache the main profile
-                    setCachedFriend(steamId, {
-                        player,
-                        bans,
-                    });
+                    setCachedFriend(steamId, createFriendData(steamId, player, bans));
                 }
 
                 const summary: ProfileSummary = {
@@ -148,17 +146,7 @@ function NetworkPage() {
                     // Process and display each friend one at a time with delay
                     for (const player of friendPlayers) {
                         const banInfo = friendBans.find(b => b.SteamId === player.steamid);
-                        const friendData: FriendData = {
-                            player, bans: banInfo || {
-                                SteamId: player.steamid,
-                                CommunityBanned: false,
-                                VACBanned: false,
-                                NumberOfVACBans: toBanCount(0),
-                                DaysSinceLastBan: toDays(0),
-                                NumberOfGameBans: toBanCount(0),
-                                EconomyBan: 'none',
-                            },
-                        };
+                        const friendData: FriendData = createFriendData(player.steamid, player, banInfo);
                         friendsData.push(friendData);
                         setCachedFriend(player.steamid, friendData);
                         
@@ -209,17 +197,7 @@ function NetworkPage() {
                                 // Process each friend-of-friend
                                 for (const player of fofPlayers) {
                                     const banInfo = fofBans.find(b => b.SteamId === player.steamid);
-                                    const fofFriendData: FriendData = {
-                                        player, bans: banInfo || {
-                                            SteamId: player.steamid,
-                                            CommunityBanned: false,
-                                            VACBanned: false,
-                                            NumberOfVACBans: toBanCount(0),
-                                            DaysSinceLastBan: toDays(0),
-                                            NumberOfGameBans: toBanCount(0),
-                                            EconomyBan: 'none',
-                                        },
-                                    };
+                                    const fofFriendData: FriendData = createFriendData(player.steamid, player, banInfo);
                                     fofData.push(fofFriendData);
                                     setCachedFriend(player.steamid, fofFriendData);
                                 }
