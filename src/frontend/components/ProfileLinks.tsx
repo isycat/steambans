@@ -26,9 +26,9 @@ function ProfileLinks({steamId64}: ProfileLinksProps) {
                 alt="CSStats.gg"
             />
             <ExternalLinkButton
-                href={`https://cstracker.gg/profile/${steamId64}`}
+                href={`https://cstracker.gg/players/${steamId64}`}
                 title="CSTracker.gg"
-                iconUrl="https://cstracker.gg/favicon.ico"
+                iconUrl="https://icons.duckduckgo.com/ip3/cstracker.gg.ico"
                 alt="CSTracker.gg"
             />
             <ExternalLinkButton
