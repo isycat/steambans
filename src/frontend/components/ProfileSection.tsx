@@ -122,8 +122,9 @@ function ProfileSection({summary, friends, isLoading}: ProfileSectionProps) {
                             <summary
                                 className="recent-names-toggle list-none cursor-pointer text-muted hover:text-gray-700 dark:hover:text-gray-200"
                                 title="Recent names"
+                                aria-label="Show recent names"
                             >
-                                <svg className="recent-names-arrow w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <svg className="recent-names-arrow w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2"
                                           d="M19 9l-7 7-7-7"/>
                                 </svg>
