@@ -1,6 +1,7 @@
 import {useEffect, useRef, useState} from 'react';
 import type {BanInfo, Friend, FriendData, ProfileSummary, SteamID64, SteamPlayer} from '../types/steam';
 import {BanCount as toBanCount, Days as toDays, Minutes as toMinutes, VanityName as toVanityName} from '../types/steam';
+import {normalizeRecentNames} from '../utils/dateUtils';
 import {convertToSteamId64, parseSteamInput} from '../utils/steamParser';
 import {
     getBansBatch,
@@ -117,13 +118,7 @@ function SearchForm({status, onStatusChange, onProfileLoad, onFriendsLoad, onLoa
                 getCS2Playtime(steamId64),
                 getRecentNames(steamId64),
             ]);
-            const normalizedRecentNames = recentNames
-                .map((name) => name.trim())
-                .filter((name, index, names) =>
-                    name.length > 0 &&
-                    name.toLowerCase() !== player.personaname.toLowerCase() &&
-                    names.findIndex((entry) => entry.toLowerCase() === name.toLowerCase()) === index,
-                );
+            const normalizedRecentNames = normalizeRecentNames(recentNames, player.personaname);
 
             const cs2PlaytimeTyped = cs2Playtime !== undefined ? toMinutes(cs2Playtime) : undefined;
 

@@ -1,16 +1,18 @@
 import {useState, useEffect} from 'react';
 import NetworkGraph from '../components/NetworkGraph';
-import type {ProfileSummary, FriendData, SteamID64} from '../types/steam';
+import type {ProfileSummary, FriendData, SteamID64, SteamPlayer, BanInfo, Minutes} from '../types/steam';
 import {
     getPlayerSummary,
     getPlayerBans,
     getFriendsList,
     getPlayersBatch,
     getBansBatch,
-    getCS2Playtime
+    getCS2Playtime,
+    getRecentNames,
 } from '../utils/steamApi';
 import {SteamID64 as toSteamID64, BanCount as toBanCount, Days as toDays} from '../types/steam';
 import {getFriends as getCachedFriends, setFriend as setCachedFriend} from '../utils/cache';
+import {normalizeRecentNames} from '../utils/dateUtils';
 
 /**
  * Utility function to add a delay between iterations
@@ -70,17 +72,26 @@ function NetworkPage() {
 
                 // Check cache for main profile first
                 const cachedProfile = getCachedFriends([steamId]).cached[steamId];
-                let player, bans, playtime;
+                let player: SteamPlayer;
+                let bans: BanInfo;
+                let playtime: Minutes | undefined;
+                let recentNames: string[];
 
                 if (cachedProfile) {
                     // Use cached data
                     player = cachedProfile.player;
                     bans = cachedProfile.bans;
-                    playtime = await getCS2Playtime(steamId);
+                    [playtime, recentNames] = await Promise.all([
+                        getCS2Playtime(steamId),
+                        getRecentNames(steamId),
+                    ]);
                 } else {
                     // Load from API and cache
-                    [player, bans, playtime] = await Promise.all([
-                        getPlayerSummary(steamId), getPlayerBans(steamId), getCS2Playtime(steamId),
+                    [player, bans, playtime, recentNames] = await Promise.all([
+                        getPlayerSummary(steamId),
+                        getPlayerBans(steamId),
+                        getCS2Playtime(steamId),
+                        getRecentNames(steamId),
                     ]);
                     
                     // Cache the main profile
@@ -94,6 +105,7 @@ function NetworkPage() {
                     id64: steamId,
                     persona: player.personaname,
                     profileUrl: player.profileurl,
+                    recentNames: normalizeRecentNames(recentNames, player.personaname),
                     vacBanned: bans.VACBanned,
                     vacBans: bans.NumberOfVACBans,
                     daysSinceLastBan: bans.DaysSinceLastBan,
