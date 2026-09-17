@@ -47,6 +47,26 @@
         @apply w-8 h-8 inline-flex items-center justify-center rounded border border-gray-300 bg-white text-gray-700 hover:bg-gray-100 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600 transition-colors;
     }
 
+    .recent-names-toggle {
+        @apply inline-flex items-center justify-center rounded-full p-0.5 transition-colors;
+    }
+
+    .recent-names-toggle::-webkit-details-marker {
+        display: none;
+    }
+
+    .recent-names-arrow {
+        @apply transition-transform;
+    }
+
+    .recent-names-dropdown[open] .recent-names-arrow {
+        transform: rotate(180deg);
+    }
+
+    .recent-names-menu {
+        min-width: 12rem;
+    }
+
     /* Layout utilities */
     .page-container {
         @apply min-h-screen bg-gray-50 text-gray-900 dark:bg-gray-950 dark:text-gray-50;
