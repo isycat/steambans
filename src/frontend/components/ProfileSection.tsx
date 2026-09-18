@@ -117,7 +117,7 @@ function ProfileSection({summary, friends, isLoading}: ProfileSectionProps) {
                     >
                         {summary?.persona || 'Account Summary'}
                     </a>
-                    {summary && summary.recentNames && summary.recentNames.length > 0 && (
+                    {summary && (
                         <details className="recent-names-dropdown relative shrink-0">
                             <summary
                                 className="recent-names-toggle list-none cursor-pointer text-muted hover:text-gray-700 dark:hover:text-gray-200"
@@ -130,13 +130,17 @@ function ProfileSection({summary, friends, isLoading}: ProfileSectionProps) {
                                 </svg>
                             </summary>
                             <div className="recent-names-menu absolute left-0 top-full z-10 mt-2 min-w-48 rounded-lg border border-gray-200 bg-white p-2 text-sm shadow-lg dark:border-gray-700 dark:bg-gray-800">
-                                <ul className="space-y-1">
-                                    {summary.recentNames.map((name) => (
-                                        <li key={name} className="text-secondary whitespace-nowrap">
-                                            {name}
-                                        </li>
-                                    ))}
-                                </ul>
+                                {summary.recentNames && summary.recentNames.length > 0 ? (
+                                    <ul className="space-y-1">
+                                        {summary.recentNames.map((name) => (
+                                            <li key={name} className="text-secondary whitespace-nowrap">
+                                                {name}
+                                            </li>
+                                        ))}
+                                    </ul>
+                                ) : (
+                                    <div className="text-muted whitespace-nowrap">No recent names</div>
+                                )}
                             </div>
                         </details>
                     )}
