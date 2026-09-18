@@ -47,6 +47,16 @@ export function getAccountAgeLabel(fromDate: Date, toDate: Date = new Date()): s
     return `${years} year${years !== 1 ? 's' : ''}`;
 }
 
+export function normalizeRecentNames(recentNames: string[], currentName: string): string[] {
+    return recentNames
+        .map((name) => name.trim())
+        .filter((name, index, names) =>
+            name.length > 0 &&
+            name.toLowerCase() !== currentName.toLowerCase() &&
+            names.findIndex((entry) => entry.toLowerCase() === name.toLowerCase()) === index,
+        );
+}
+
 /**
  * Format a Unix timestamp as a date with age in years.
  * 

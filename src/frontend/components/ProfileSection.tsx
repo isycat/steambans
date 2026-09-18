@@ -30,7 +30,7 @@ function ProfileSection({summary, friends, isLoading}: ProfileSectionProps) {
     }, [friends, summary]);
 
     const formatSummaryPercentage = (count: number, total: number) =>
-        total > 0 ? ` (${Math.round((count / total) * 100)}%)` : '';
+        total > 0 ? `(${Math.round((count / total) * 100)}%)` : '';
 
     const generateTextSummary = (summary: ProfileSummary): string => {
         let text: string = `${summary.id64}:`;
@@ -117,25 +117,30 @@ function ProfileSection({summary, friends, isLoading}: ProfileSectionProps) {
                     >
                         {summary?.persona || 'Account Summary'}
                     </a>
-                    {summary && summary.recentNames && summary.recentNames.length > 0 && (
-                        <details className="relative shrink-0">
+                    {summary && (
+                        <details className="recent-names-dropdown relative shrink-0">
                             <summary
-                                className="list-none cursor-pointer text-muted hover:text-gray-700 dark:hover:text-gray-200"
+                                className="recent-names-toggle list-none cursor-pointer text-muted hover:text-gray-700 dark:hover:text-gray-200"
                                 title="Recent names"
+                                aria-label="Show recent names"
                             >
-                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <svg className="recent-names-arrow w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2"
                                           d="M19 9l-7 7-7-7"/>
                                 </svg>
                             </summary>
-                            <div className="absolute left-0 top-full z-10 mt-2 min-w-48 rounded-lg border border-gray-200 bg-white p-2 text-sm shadow-lg dark:border-gray-700 dark:bg-gray-800">
-                                <ul className="space-y-1">
-                                    {summary.recentNames.map((name) => (
-                                        <li key={name} className="text-secondary whitespace-nowrap">
-                                            {name}
-                                        </li>
-                                    ))}
-                                </ul>
+                            <div className="recent-names-menu absolute left-0 top-full z-10 mt-2 min-w-48 rounded-lg border border-gray-200 bg-white p-2 text-sm shadow-lg dark:border-gray-700 dark:bg-gray-800">
+                                {summary.recentNames && summary.recentNames.length > 0 ? (
+                                    <ul className="space-y-1">
+                                        {summary.recentNames.map((name) => (
+                                            <li key={name} className="text-secondary whitespace-nowrap">
+                                                {name}
+                                            </li>
+                                        ))}
+                                    </ul>
+                                ) : (
+                                    <div className="text-muted whitespace-nowrap">No recent names</div>
+                                )}
                             </div>
                         </details>
                     )}
