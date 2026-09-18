@@ -48,7 +48,7 @@
     }
 
     .recent-names-toggle {
-        @apply inline-flex items-center justify-center rounded-full p-0.5 transition-colors;
+        @apply inline-flex items-center justify-center rounded-full border border-gray-300 dark:border-gray-600 p-1 transition-colors;
     }
 
     .recent-names-toggle::-webkit-details-marker {
