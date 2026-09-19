@@ -1,5 +1,6 @@
 package com.isycat.steambans.controller
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import com.fasterxml.jackson.module.kotlin.readValue
 import com.isycat.steambans.service.SteamApiService
@@ -25,6 +26,7 @@ class SteamApiProxyController(
     private val steamApiBase = "https://api.steampowered.com"
     private val steamCommunityBase = "https://steamcommunity.com/profiles"
 
+    @JsonIgnoreProperties(ignoreUnknown = true)
     data class SteamAliasEntry(
         val newname: String? = null,
     )
