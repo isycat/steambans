@@ -8,12 +8,6 @@ function ProfileLinks({steamId64}: ProfileLinksProps) {
     return (
         <div className="flex items-center gap-1 flex-shrink-0">
             <ExternalLinkButton
-                href={`https://steamcommunity.com/profiles/${steamId64}`}
-                title="Steam"
-                iconUrl="https://steamcommunity.com/favicon.ico"
-                alt="Steam"
-            />
-            <ExternalLinkButton
                 href={`https://www.faceit.com/en/search/player/${steamId64}`}
                 title="Faceit"
                 iconUrl="https://www.faceit.com/favicon.ico"
@@ -36,6 +30,12 @@ function ProfileLinks({steamId64}: ProfileLinksProps) {
                 title="Leetify"
                 iconUrl="https://leetify.com/favicon.ico"
                 alt="Leetify"
+            />
+            <ExternalLinkButton
+                href={`https://steamrep.com/profiles/${steamId64}`}
+                title="SteamRep"
+                iconUrl="https://steamrep.com/favicon.ico"
+                alt="SteamRep"
             />
         </div>
     );

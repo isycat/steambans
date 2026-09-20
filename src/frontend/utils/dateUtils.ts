@@ -76,6 +76,11 @@ export function formatDateWithAge(timestamp: number, toDate: Date = new Date()):
 
 export type SmurfMatchType = 'direct' | 'recent' | null;
 
+export interface SmurfMatch {
+    type: Exclude<SmurfMatchType, null>;
+    strength: number;
+}
+
 /**
  * Check if two names are similar enough to be considered potential smurfs.
  * Compares names case-insensitively and checks for exact matches or variants.
@@ -84,9 +89,9 @@ export type SmurfMatchType = 'direct' | 'recent' | null;
  * @param name2 - Second name to compare
  * @returns true if names match or are similar variants
  */
-function areNamesSimilar(name1: string, name2: string): boolean {
+function getNameSimilarity(name1: string, name2: string): number {
     if (!name1 || !name2) {
-        return false;
+        return 0;
     }
     
     const normalize = (name: string) => name.toLowerCase().trim();
@@ -95,7 +100,7 @@ function areNamesSimilar(name1: string, name2: string): boolean {
     
     // Exact match
     if (n1 === n2) {
-        return true;
+        return 1;
     }
     
     // Remove spaces for comparison (e.g., "Gabe Newell" matches "GabeNewell")
@@ -103,7 +108,7 @@ function areNamesSimilar(name1: string, name2: string): boolean {
     const noSpaces2 = n2.replace(/\s+/g, '');
     
     if (noSpaces1 === noSpaces2) {
-        return true;
+        return 0.95;
     }
     
     // Check for common smurf patterns: removing numbers, underscores, dashes
@@ -114,16 +119,16 @@ function areNamesSimilar(name1: string, name2: string): boolean {
     if (clean1 && clean2 && clean1.length > 2 && clean2.length > 2) {
         // Exact match after cleaning
         if (clean1 === clean2) {
-            return true;
+            return 0.9;
         }
         
         // Check if one cleaned name contains the other (for variants like "GabeNewell" and "Gabe")
         if (clean1.includes(clean2) || clean2.includes(clean1)) {
-            return true;
+            return 0.65 + 0.2 * Math.min(clean1.length, clean2.length) / Math.max(clean1.length, clean2.length);
         }
     }
     
-    return false;
+    return 0;
 }
 
 /**
@@ -135,16 +140,23 @@ function areNamesSimilar(name1: string, name2: string): boolean {
  * @returns true if the friend is potentially a smurf
  */
 export function getSmurfMatchType(friend: FriendData, mainProfile: ProfileSummary): SmurfMatchType {
-    if (areNamesSimilar(friend.player.personaname, mainProfile.persona)) {
-        return 'direct';
+    return getSmurfMatch(friend, mainProfile)?.type ?? null;
+}
+
+export function getSmurfMatch(friend: FriendData, mainProfile: ProfileSummary): SmurfMatch | null {
+    const directStrength = getNameSimilarity(friend.player.personaname, mainProfile.persona);
+    const minimumDirectStrength = 0.85;
+    if (directStrength >= minimumDirectStrength) {
+        return {type: 'direct', strength: directStrength};
     }
 
-    const recentNames = mainProfile.recentNames || [];
-    if (recentNames.some((name) => areNamesSimilar(friend.player.personaname, name))) {
-        return 'recent';
+    const recentStrength = (mainProfile.recentNames || []).reduce((best, name) =>
+        Math.max(best, getNameSimilarity(friend.player.personaname, name)), 0);
+    if (recentStrength > directStrength && recentStrength > 0) {
+        return {type: 'recent', strength: recentStrength};
     }
 
-    return null;
+    return directStrength > 0 ? {type: 'direct', strength: directStrength} : null;
 }
 
 export function isPotentialSmurf(friend: FriendData, mainProfile: ProfileSummary): boolean {
