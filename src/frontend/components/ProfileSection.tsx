@@ -1,10 +1,10 @@
-import {useMemo} from 'react';
+import {useEffect, useMemo, useRef, useState} from 'react';
 import ProfileLinks from './ProfileLinks';
 import BanStatusDisplay from './BanStatusDisplay';
 import FriendsList from './FriendsList';
 import Badge from './Badge';
 import type {ProfileSummary, FriendData} from '../types/steam';
-import {formatDateWithAge, getSmurfMatchType} from '../utils/dateUtils';
+import {formatDateWithAge, getSmurfMatch} from '../utils/dateUtils';
 
 interface ProfileSectionProps {
     summary: ProfileSummary | null;
@@ -13,21 +13,28 @@ interface ProfileSectionProps {
 }
 
 function ProfileSection({summary, friends, isLoading}: ProfileSectionProps) {
-    const smurfBadgeVariant = useMemo(() => {
+    const [isRecentNamesOpen, setIsRecentNamesOpen] = useState(false);
+    const recentNamesRef = useRef<HTMLDivElement>(null);
+    const smurfMatch = useMemo(() => {
         if (!summary) {
             return null;
         }
 
-        const matchTypes = friends.map((friend) => getSmurfMatchType(friend, summary));
-        if (matchTypes.includes('direct')) {
-            return 'smurf';
-        }
-        if (matchTypes.includes('recent')) {
-            return 'smurf-recent';
-        }
-
-        return null;
+        return friends
+            .map((friend) => getSmurfMatch(friend, summary))
+            .filter((match): match is NonNullable<typeof match> => match !== null)
+            .sort((a, b) => b.strength - a.strength)[0] ?? null;
     }, [friends, summary]);
+
+    useEffect(() => {
+        const closeOnOutsideClick = (event: PointerEvent) => {
+            if (!recentNamesRef.current?.contains(event.target as Node)) {
+                setIsRecentNamesOpen(false);
+            }
+        };
+        document.addEventListener('pointerdown', closeOnOutsideClick);
+        return () => document.removeEventListener('pointerdown', closeOnOutsideClick);
+    }, []);
 
     const formatSummaryPercentage = (count: number, total: number) =>
         total > 0 ? `(${Math.round((count / total) * 100)}%)` : '';
@@ -118,18 +125,21 @@ function ProfileSection({summary, friends, isLoading}: ProfileSectionProps) {
                         {summary?.persona || 'Account Summary'}
                     </a>
                     {summary && (
-                        <details className="recent-names-dropdown relative shrink-0">
-                            <summary
-                                className="recent-names-toggle list-none cursor-pointer text-muted hover:text-gray-700 dark:hover:text-gray-200"
+                        <div ref={recentNamesRef} className="recent-names-dropdown relative shrink-0">
+                            <button
+                                type="button"
+                                onClick={() => setIsRecentNamesOpen((open) => !open)}
+                                className="recent-names-toggle text-muted hover:text-gray-700 dark:hover:text-gray-200"
                                 title="Recent names"
                                 aria-label="Show recent names"
+                                aria-expanded={isRecentNamesOpen}
                             >
-                                <svg className="recent-names-arrow w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <svg className={`recent-names-arrow w-3 h-3 ${isRecentNamesOpen ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2"
                                           d="M19 9l-7 7-7-7"/>
                                 </svg>
-                            </summary>
-                            <div className="recent-names-menu absolute left-0 top-full z-10 mt-2 min-w-48 rounded-lg border border-gray-200 bg-white p-2 text-sm shadow-lg dark:border-gray-700 dark:bg-gray-800">
+                            </button>
+                            {isRecentNamesOpen && <div className="recent-names-menu absolute left-0 top-full z-10 mt-2 min-w-48 rounded-lg border p-2 text-sm shadow-lg">
                                 {summary.recentNames && summary.recentNames.length > 0 ? (
                                     <ul className="space-y-1">
                                         {summary.recentNames.map((name) => (
@@ -141,8 +151,8 @@ function ProfileSection({summary, friends, isLoading}: ProfileSectionProps) {
                                 ) : (
                                     <div className="text-muted whitespace-nowrap">No recent names</div>
                                 )}
-                            </div>
-                        </details>
+                            </div>}
+                        </div>
                     )}
                 </div>
                 {summary && <ProfileLinks steamId64={summary.id64}/>}
@@ -151,14 +161,15 @@ function ProfileSection({summary, friends, isLoading}: ProfileSectionProps) {
             {/* Badge row directly below title */}
             {summary && (
                 <div className="flex gap-1 flex-wrap mt-2">
-                    {smurfBadgeVariant && (
+                    {smurfMatch && (
                         <Badge
-                            variant={smurfBadgeVariant}
-                            title={smurfBadgeVariant === 'smurf'
+                            variant={smurfMatch.type === 'direct' ? 'smurf' : 'smurf-recent'}
+                            strength={smurfMatch.strength}
+                            title={smurfMatch.type === 'direct'
                                 ? 'Has friend(s) with current names similar to this profile'
                                 : 'Has friend(s) matching one of this profile’s recent names'}
                         >
-                            Smurf?
+                            {smurfMatch.type === 'direct' ? 'Smurf? · current name' : 'Smurf? · recent name'}
                         </Badge>
                     )}
                     <BanStatusDisplay summary={summary}/>
