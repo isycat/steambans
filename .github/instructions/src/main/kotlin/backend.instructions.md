@@ -121,11 +121,15 @@ export STEAM_API_KEY=your-key-here
 ./gradlew bootRun
 
 # With mock backend (no API key needed)
-SPRING_PROFILES_ACTIVE=mock ./gradlew bootRun
+./gradlew bootRunWithMockSteamApi
+# Alternative: SPRING_PROFILES_ACTIVE=mock ./gradlew bootRun
 
 # Combined dev (backend + frontend)
 export STEAM_API_KEY=your-key-here
 ./gradlew dev
+
+# Combined dev with mock Steam API (no API key needed)
+./gradlew devWithMockSteamApi
 ```
 
 Backend runs on http://localhost:8080

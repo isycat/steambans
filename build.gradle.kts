@@ -301,13 +301,244 @@ tasks.register("dev") {
                 }
 
                 if (backendExit != 0 || frontendExit != 0) {
-                    throw GradleException("One or more dev servers failed")
+                    // Exclude exit code 130 (SIGINT/Ctrl+C) from errors
+                    if ((backendExit != 0 && backendExit != 130) || (frontendExit != 0 && frontendExit != 130)) {
+                        throw GradleException("One or more dev servers failed")
+                    }
                 }
             }
         } catch (_: InterruptedException) {
             println("Task interrupted, stopping servers...")
             killAllProcesses()
             Thread.currentThread().interrupt() // Restore interrupt status
+        }
+    }
+}
+
+// Task to run backend with mock Steam API (no API key needed)
+tasks.register("bootRunWithMockSteamApi") {
+    group = "application"
+    description = "Runs Spring Boot backend with mock Steam API (no API key needed)"
+
+    doFirst {
+        println("Starting backend with mock Steam API...")
+        println("Backend will run on: http://localhost:8080")
+        println("Visit http://localhost:8080/gabelogannewell to test")
+        println("Press Ctrl+C to stop")
+        println("")
+    }
+
+    doLast {
+        val gradlew = if (System.getProperty("os.name").lowercase().contains("windows")) {
+            "gradlew.bat"
+        } else {
+            "./gradlew"
+        }
+
+        val processBuilder = ProcessBuilder(gradlew, "bootRun", "--console=plain")
+            .directory(project.projectDir)
+            .redirectErrorStream(true)
+
+        // Set SPRING_PROFILES_ACTIVE to mock
+        val env = processBuilder.environment()
+        env["SPRING_PROFILES_ACTIVE"] = "mock"
+
+        val process = processBuilder.start()
+        val pid = process.pid()
+
+        // Function to kill process tree
+        fun killProcessTree() {
+            println("Stopping backend server...")
+            try {
+                if (System.getProperty("os.name").lowercase().contains("windows")) {
+                    Runtime.getRuntime().exec(arrayOf("taskkill", "/F", "/T", "/PID", pid.toString()))
+                        .waitFor(3, TimeUnit.SECONDS)
+                } else {
+                    Runtime.getRuntime().exec(arrayOf("kill", "-TERM", "-$pid"))
+                        .waitFor(1, TimeUnit.SECONDS)
+                    Runtime.getRuntime().exec(arrayOf("kill", "-KILL", "-$pid"))
+                        .waitFor(1, TimeUnit.SECONDS)
+                }
+                process.destroy()
+                if (!process.waitFor(2, TimeUnit.SECONDS)) {
+                    process.destroyForcibly()
+                }
+            } catch (e: Exception) {
+                println("Error stopping backend: ${e.message}")
+                try {
+                    process.destroyForcibly()
+                } catch (_: Exception) {
+                    // Ignore
+                }
+            }
+        }
+
+        val shutdownHook = Thread { killProcessTree() }
+        Runtime.getRuntime().addShutdownHook(shutdownHook)
+
+        val reader = Thread {
+            try {
+                process.inputStream.bufferedReader().forEachLine { line ->
+                    println(line)
+                }
+            } catch (_: Exception) {
+                // Process terminated
+            }
+        }
+        reader.start()
+
+        try {
+            while (process.isAlive) {
+                if (Thread.currentThread().isInterrupted) {
+                    println("Task interrupted, stopping backend...")
+                    killProcessTree()
+                    break
+                }
+                Thread.sleep(500)
+            }
+
+            if (!Thread.currentThread().isInterrupted) {
+                val exitCode = process.waitFor()
+                try {
+                    Runtime.getRuntime().removeShutdownHook(shutdownHook)
+                } catch (_: IllegalStateException) {
+                    // Already shutting down, ignore
+                }
+                if (exitCode != 0 && exitCode != 130) { // 130 = SIGINT (Ctrl+C)
+                    throw GradleException("Backend failed with exit code $exitCode")
+                }
+            }
+        } catch (_: InterruptedException) {
+            println("Task interrupted, stopping backend...")
+            killProcessTree()
+            Thread.currentThread().interrupt()
+        }
+    }
+}
+
+// Combined dev task with mock Steam API (no API key needed)
+tasks.register("devWithMockSteamApi") {
+    group = "application"
+    description = "Runs both backend and frontend development servers with mock Steam API (no API key needed)"
+
+    doFirst {
+        println("Starting development servers with mock Steam API...")
+        println("Backend will run on: http://localhost:8080")
+        println("Frontend will run on: http://localhost:3000")
+        println("Visit http://localhost:3000/gabelogannewell to test")
+        println("Press Ctrl+C to stop both servers")
+        println("")
+    }
+
+    doLast {
+        val gradlew = if (System.getProperty("os.name").lowercase().contains("windows")) {
+            "gradlew.bat"
+        } else {
+            "./gradlew"
+        }
+
+        val backendProcessBuilder = ProcessBuilder(gradlew, "bootRun", "--console=plain")
+            .directory(project.projectDir)
+            .redirectErrorStream(true)
+
+        // Set SPRING_PROFILES_ACTIVE to mock for backend
+        val backendEnv = backendProcessBuilder.environment()
+        backendEnv["SPRING_PROFILES_ACTIVE"] = "mock"
+
+        val backendProcess = backendProcessBuilder.start()
+
+        val frontendProcess = ProcessBuilder(gradlew, "frontendDev", "--console=plain")
+            .directory(project.projectDir)
+            .redirectErrorStream(true)
+            .start()
+
+        // Track all processes and their PIDs for cleanup
+        val processes = listOf(
+            backendProcess to backendProcess.pid(),
+            frontendProcess to frontendProcess.pid()
+        )
+
+        // Function to kill all process trees
+        fun killAllProcesses() {
+            println("Shutting down development servers...")
+            processes.forEach { (process, pid) ->
+                try {
+                    if (System.getProperty("os.name").lowercase().contains("windows")) {
+                        Runtime.getRuntime().exec(arrayOf("taskkill", "/F", "/T", "/PID", pid.toString()))
+                            .waitFor(3, TimeUnit.SECONDS)
+                    } else {
+                        Runtime.getRuntime().exec(arrayOf("kill", "-TERM", "-$pid"))
+                            .waitFor(1, TimeUnit.SECONDS)
+                        Runtime.getRuntime().exec(arrayOf("kill", "-KILL", "-$pid"))
+                            .waitFor(1, TimeUnit.SECONDS)
+                    }
+                    process.destroy()
+                    if (!process.waitFor(2, TimeUnit.SECONDS)) {
+                        process.destroyForcibly()
+                    }
+                } catch (e: Exception) {
+                    println("Error stopping process: ${e.message}")
+                }
+            }
+        }
+
+        val shutdownHook = Thread { killAllProcesses() }
+        Runtime.getRuntime().addShutdownHook(shutdownHook)
+
+        val backendReader = Thread {
+            try {
+                backendProcess.inputStream.bufferedReader().forEachLine { line ->
+                    println("[BE] $line")
+                }
+            } catch (_: Exception) {
+                // Process terminated
+            }
+        }
+
+        val frontendReader = Thread {
+            try {
+                frontendProcess.inputStream.bufferedReader().forEachLine { line ->
+                    println("[FE] $line")
+                }
+            } catch (_: Exception) {
+                // Process terminated
+            }
+        }
+
+        backendReader.start()
+        frontendReader.start()
+
+        try {
+            while (backendProcess.isAlive || frontendProcess.isAlive) {
+                if (Thread.currentThread().isInterrupted) {
+                    println("Task interrupted, stopping servers...")
+                    killAllProcesses()
+                    break
+                }
+                Thread.sleep(500)
+            }
+
+            if (!Thread.currentThread().isInterrupted) {
+                val backendExit = backendProcess.waitFor()
+                val frontendExit = frontendProcess.waitFor()
+
+                try {
+                    Runtime.getRuntime().removeShutdownHook(shutdownHook)
+                } catch (_: IllegalStateException) {
+                    // Already shutting down, ignore
+                }
+
+                if (backendExit != 0 || frontendExit != 0) {
+                    // Exclude exit code 130 (SIGINT/Ctrl+C) from errors
+                    if ((backendExit != 0 && backendExit != 130) || (frontendExit != 0 && frontendExit != 130)) {
+                        throw GradleException("One or more dev servers failed")
+                    }
+                }
+            }
+        } catch (_: InterruptedException) {
+            println("Task interrupted, stopping servers...")
+            killAllProcesses()
+            Thread.currentThread().interrupt()
         }
     }
 }
