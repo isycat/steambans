@@ -23,14 +23,8 @@ class SteambansApplicationTests { ... }
 **Local Development**:
 
 ```bash
-# Using dedicated Gradle task (recommended)
-./gradlew bootRunWithMockSteamApi
-
-# Using environment variable with Gradle
+# Using Gradle
 SPRING_PROFILES_ACTIVE=mock ./gradlew bootRun
-
-# Combined backend and frontend with mock API
-./gradlew devWithMockSteamApi
 
 # Using JAR
 java -jar build/libs/steambans-0.0.1-SNAPSHOT.jar --spring.profiles.active=mock

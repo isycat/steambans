@@ -1,0 +1,1061 @@
+/* ==========================================================================
+   SteamBans — Material 3 Expressive Design System (m3.material.io)
+   - Official M3 Shape Scale:
+       extra-small (4px), small (8px), medium (12px), large (16px), full (9999px)
+   - Official M3 Expressive Components:
+       * Filled Cards: tonal surface elevation, NO outer border
+       * Outlined Text Field: 4px extra-small corners, 1px outline -> 2px primary focus
+       * Expressive Buttons: full pill -> 8px square morph on press (XS 32px desktop / S 40px touch)
+       * Expressive Segmented List Items: 16px outer / 4px inner corners, 2px gap, NO divider rules
+       * Elevated Menus: surface-container-high + elevation-2, 16px corners, NO border
+       * M3 Status Pills: crisp SteamBans semantic rose/amber/emerald/sky palette
+   ========================================================================== */
+
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+
+:root {
+    --md-ref-typeface-plain: 'Roboto Flex', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+
+    /* Official M3 Expressive Motion */
+    --md-sys-motion-standard: cubic-bezier(0.2, 0, 0, 1);
+    --md-sys-motion-expressive-spatial: cubic-bezier(0.38, 1.21, 0.22, 1);
+
+    /* Official M3 Expressive Shape Scale */
+    --md-sys-shape-corner-none: 0px;
+    --md-sys-shape-corner-extra-small: 4px;
+    --md-sys-shape-corner-small: 8px;
+    --md-sys-shape-corner-medium: 12px;
+    --md-sys-shape-corner-large: 16px;
+    --md-sys-shape-corner-large-increased: 20px;
+    --md-sys-shape-corner-full: 9999px;
+}
+
+/* Steam-esque Material 3 Dark Color Scheme (default) */
+:root,
+html.dark {
+    --md-sys-color-background: #0d121a;
+    --md-sys-color-on-background: #e6edf5;
+    --md-sys-color-surface: #0d121a;
+    --md-sys-color-on-surface: #e6edf5;
+    --md-sys-color-on-surface-variant: #9aa8ba;
+
+    --md-sys-color-surface-container-lowest: #090d14;
+    --md-sys-color-surface-container-low: #16202c;      /* M3 Search Bar, Filled Card, Segmented List */
+    --md-sys-color-surface-container: #1b2636;          /* M3 Container step */
+    --md-sys-color-surface-container-high: #212e40;     /* Hover / Elevated Menu / Tonal buttons */
+    --md-sys-color-surface-container-highest: #2a3a50;  /* Pressed / Highest tonal container */
+
+    --md-sys-color-primary: #66c0f4;                    /* Steam blue primary */
+    --md-sys-color-on-primary: #00334d;
+    --md-sys-color-primary-container: #1b4b6e;
+    --md-sys-color-on-primary-container: #d2eeff;
+
+    --md-sys-color-secondary-container: #203044;
+    --md-sys-color-on-secondary-container: #d6e4f3;
+
+    --md-sys-color-outline: #5a6a7f;
+    --md-sys-color-outline-variant: #2c394b;
+
+    --md-sys-color-inverse-surface: #e2e8f0;
+    --md-sys-color-inverse-on-surface: #121a26;
+
+    --md-sys-color-error: #ffb4ab;
+    --md-sys-color-warn: #fbbf24;
+
+    --md-sys-elevation-2: 0 6px 20px rgba(0, 0, 0, 0.45), 0 2px 6px rgba(0, 0, 0, 0.28);
+    --md-sys-state-hover: rgba(230, 237, 245, 0.08);
+    --md-sys-state-pressed: rgba(230, 237, 245, 0.14);
+}
+
+/* Crisp Material 3 Light Color Scheme */
+html.light {
+    --md-sys-color-background: #eff3f9;
+    --md-sys-color-on-background: #141c26;
+    --md-sys-color-surface: #eff3f9;
+    --md-sys-color-on-surface: #141c26;
+    --md-sys-color-on-surface-variant: #526275;
+
+    --md-sys-color-surface-container-lowest: #ffffff;
+    --md-sys-color-surface-container-low: #ffffff;      /* M3 Filled Card surface */
+    --md-sys-color-surface-container: #f3f6fb;          /* M3 Expressive Segmented List Item */
+    --md-sys-color-surface-container-high: #e7eef7;     /* Hover / Elevated Menu / Tonal buttons */
+    --md-sys-color-surface-container-highest: #dce5f2;
+
+    --md-sys-color-primary: #1b5e91;
+    --md-sys-color-on-primary: #ffffff;
+    --md-sys-color-primary-container: #d1e9ff;
+    --md-sys-color-on-primary-container: #002e4d;
+
+    --md-sys-color-secondary-container: #dce6f2;
+    --md-sys-color-on-secondary-container: #172838;
+
+    --md-sys-color-outline: #738296;
+    --md-sys-color-outline-variant: #cfd9e6;
+
+    --md-sys-color-inverse-surface: #1e293b;
+    --md-sys-color-inverse-on-surface: #f8fafc;
+
+    --md-sys-color-error: #ba1a1a;
+    --md-sys-color-warn: #b45309;
+
+    --md-sys-elevation-2: 0 6px 20px rgba(15, 23, 42, 0.14), 0 2px 6px rgba(15, 23, 42, 0.08);
+    --md-sys-state-hover: rgba(20, 28, 38, 0.06);
+    --md-sys-state-pressed: rgba(20, 28, 38, 0.12);
+}
+
+html {
+    scrollbar-gutter: stable;
+}
+
+html,
+body {
+    margin: 0;
+    padding: 0;
+    min-height: 100vh;
+    width: 100%;
+    overflow-x: hidden;
+    background-color: var(--md-sys-color-background);
+    color: var(--md-sys-color-on-background);
+    font-family: var(--md-ref-typeface-plain);
+    font-size: 16px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+}
+
+.sb-svg-icon {
+    display: block;
+    flex-shrink: 0;
+}
+
+/* ==========================================================================
+   Centered Reactive Page Shell (matches original max-w-4xl = 896px)
+   ========================================================================== */
+
+.m3-main {
+    width: 100%;
+    max-width: 56rem;
+    margin: 0 auto;
+    padding: 1rem;
+    min-height: 100vh;
+}
+
+@media (min-width: 600px) {
+    .m3-main {
+        padding: 1.5rem;
+    }
+}
+
+/* ==========================================================================
+   Header — M3 Headline Medium + Body Medium
+   ========================================================================== */
+
+.sb-header {
+    margin-bottom: 1.25rem;
+    padding-right: 2.75rem;
+}
+
+.sb-title {
+    margin: 0;
+    font-size: 1.5rem;
+    line-height: 1.25;
+    font-weight: 600;
+    letter-spacing: -0.015em;
+    color: var(--md-sys-color-on-surface);
+}
+
+@media (min-width: 600px) {
+    .sb-title {
+        font-size: 1.75rem; /* M3 Headline Medium (28px) */
+        line-height: 2.25rem;
+    }
+}
+
+.sb-title-link {
+    color: inherit;
+    text-decoration: none;
+    transition: opacity 140ms var(--md-sys-motion-standard);
+}
+
+.sb-title-link:hover {
+    opacity: 0.84;
+}
+
+.sb-subtitle {
+    margin: 0.2rem 0 0 0;
+    font-size: 0.875rem; /* M3 Body Medium (14px) */
+    line-height: 1.25rem;
+    letter-spacing: 0.015em;
+    color: var(--md-sys-color-on-surface-variant);
+}
+
+.sb-subtitle-strong {
+    font-weight: 500;
+    color: var(--md-sys-color-on-surface);
+}
+
+/* ==========================================================================
+   M3 Filled Card — tonal surface containment, 16dp (large) corners, NO border
+   ========================================================================== */
+
+.m3-card {
+    background-color: var(--md-sys-color-surface-container-low);
+    color: var(--md-sys-color-on-surface);
+    border: none;
+    border-radius: var(--md-sys-shape-corner-large);
+    padding: 1rem 1.25rem;
+    width: 100%;
+}
+
+@media (min-width: 600px) {
+    .m3-card {
+        padding: 1.25rem 1.25rem; /* 20px left/right matches Friends List rows exactly */
+    }
+}
+
+.m3-card-profile {
+    margin-top: 0.25rem;
+}
+
+/* ==========================================================================
+   M3 Expressive Buttons (XS = 32px desktop, S = 40px compact/touch)
+   Resting: full pill -> Active press: smooth morph to 8px (small) corner
+   ========================================================================== */
+
+.m3-btn-filled {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    border: none;
+    border-radius: var(--md-sys-shape-corner-full);
+    background-color: var(--md-sys-color-primary);
+    color: var(--md-sys-color-on-primary);
+    font-family: var(--md-ref-typeface-plain);
+    font-weight: 500;
+    letter-spacing: 0.007em;
+    white-space: nowrap;
+    cursor: pointer;
+    flex-shrink: 0;
+    overflow: hidden;
+    user-select: none;
+    transition:
+        border-radius 160ms var(--md-sys-motion-expressive-spatial),
+        background-color 140ms var(--md-sys-motion-standard),
+        opacity 140ms ease;
+}
+
+.m3-btn-filled.m3-xs {
+    height: 32px;
+    padding: 0 12px;
+    font-size: 0.875rem; /* M3 Label Large */
+}
+
+.m3-btn-filled.m3-s {
+    height: 40px;
+    padding: 0 16px;
+    font-size: 0.875rem; /* M3 Label Large */
+}
+
+.m3-btn-filled::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background-color: currentColor;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 120ms ease;
+}
+
+.m3-btn-filled:hover:not(:disabled)::before {
+    opacity: 0.08;
+}
+
+.m3-btn-filled:active:not(:disabled) {
+    border-radius: var(--md-sys-shape-corner-small);
+}
+
+.m3-btn-filled:active:not(:disabled)::before {
+    opacity: 0.12;
+}
+
+.m3-btn-filled:disabled {
+    opacity: 0.38;
+    cursor: not-allowed;
+}
+
+/* M3 Expressive Icon Button (standard transparent or filled tonal, morphs to 8px on press) */
+.m3-icon-btn {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    margin: 0;
+    border: none;
+    border-radius: var(--md-sys-shape-corner-full);
+    background-color: transparent;
+    color: var(--md-sys-color-on-surface-variant);
+    cursor: pointer;
+    flex-shrink: 0;
+    text-decoration: none;
+    transition:
+        border-radius 160ms var(--md-sys-motion-expressive-spatial),
+        background-color 120ms var(--md-sys-motion-standard),
+        color 120ms ease;
+}
+
+.m3-icon-btn.m3-xs {
+    width: 32px;
+    height: 32px;
+}
+
+.m3-icon-btn.m3-s {
+    width: 40px;
+    height: 40px;
+}
+
+.m3-icon-btn.m3-tonal {
+    background-color: var(--md-sys-color-secondary-container);
+    color: var(--md-sys-color-on-secondary-container);
+}
+
+.m3-icon-btn:hover {
+    background-color: var(--md-sys-state-hover);
+    color: var(--md-sys-color-on-surface);
+}
+
+.m3-icon-btn.m3-tonal:hover {
+    background-color: var(--md-sys-color-surface-container-highest);
+}
+
+.m3-icon-btn:active {
+    border-radius: var(--md-sys-shape-corner-small);
+    background-color: var(--md-sys-state-pressed);
+}
+
+@media (max-width: 599px), (pointer: coarse) {
+    .m3-btn-filled.m3-xs {
+        height: 40px;
+        padding: 0 16px;
+    }
+
+    .m3-icon-btn.m3-xs {
+        width: 40px;
+        height: 40px;
+    }
+}
+
+/* ==========================================================================
+   Official M3 Search Bar (m3.material.io/components/search/specs)
+   - 56dp height, full-pill container matching surface-container-low
+   - Concentric 48x48dp leading/trailing icon buttons (24dp icons, 4dp inset)
+   - Body Large (16px) input & placeholder text
+   ========================================================================== */
+
+.sb-search-section {
+    width: 100%;
+}
+
+.m3-search-bar {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    width: 100%;
+    height: 56px; /* Official M3 Search Bar height: 56dp */
+    border-radius: var(--md-sys-shape-corner-full);
+    background-color: var(--md-sys-color-surface-container-low);
+    color: var(--md-sys-color-on-surface);
+    padding: 0 4px; /* 4dp inset around 48x48dp icon buttons = concentric 24dp radius */
+    transition: background-color 140ms var(--md-sys-motion-standard), box-shadow 140ms var(--md-sys-motion-standard);
+}
+
+.m3-search-bar:hover {
+    background-color: var(--md-sys-color-surface-container-high);
+}
+
+.m3-search-bar.is-focused {
+    background-color: var(--md-sys-color-surface-container-low);
+    box-shadow: inset 0 0 0 2px var(--md-sys-color-primary);
+}
+
+.m3-search-icon-btn {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 48px;  /* Official M3 48x48dp touch target */
+    height: 48px;
+    padding: 0;
+    margin: 0;
+    border: none;
+    border-radius: var(--md-sys-shape-corner-full);
+    background: transparent;
+    color: var(--md-sys-color-on-surface-variant);
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background-color 120ms var(--md-sys-motion-standard), color 120ms ease;
+}
+
+.m3-search-icon-btn:hover:not(:disabled) {
+    background-color: var(--md-sys-state-hover);
+    color: var(--md-sys-color-on-surface);
+}
+
+.m3-search-icon-btn:active:not(:disabled) {
+    background-color: var(--md-sys-state-pressed);
+}
+
+.m3-search-icon-btn:disabled {
+    opacity: 0.38;
+    cursor: default;
+}
+
+.m3-search-input {
+    flex: 1 1 0%;
+    min-width: 0;
+    height: 100%;
+    border: none;
+    background: transparent;
+    color: var(--md-sys-color-on-surface);
+    font-family: var(--md-ref-typeface-plain);
+    font-size: 1rem; /* Official M3 Body Large (16sp) */
+    line-height: 1.5rem;
+    letter-spacing: 0.015em;
+    padding: 0 4px;
+    outline: none;
+}
+
+.m3-search-input::placeholder {
+    color: var(--md-sys-color-on-surface-variant);
+    opacity: 1;
+}
+
+.m3-search-trailing {
+    display: inline-flex;
+    align-items: center;
+    flex-shrink: 0;
+}
+
+.m3-search-spinner-slot {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    height: 48px;
+}
+
+.sb-status-line {
+    margin-top: 0.375rem;
+    padding: 0 0.25rem;
+    font-size: 0.8125rem;
+    color: var(--md-sys-color-on-surface-variant);
+    min-height: 1.25rem;
+}
+
+.sb-status-error {
+    color: var(--md-sys-color-error);
+}
+
+.sb-status-warn {
+    color: var(--md-sys-color-warn);
+}
+
+/* ==========================================================================
+   M3 Expressive Elevated Menu — surface-container-high, elevation-2, NO border
+   ========================================================================== */
+
+.sb-menu-anchor {
+    position: fixed;
+    top: 0.75rem;
+    right: 0.75rem;
+    z-index: 60;
+}
+
+.sb-menu-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 59;
+}
+
+.m3-menu {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 6px);
+    z-index: 61;
+    min-width: 13.5rem;
+    padding: 4px;
+    border: none;
+    border-radius: var(--md-sys-shape-corner-large); /* M3 Expressive Menu: 16dp */
+    background-color: var(--md-sys-color-surface-container-high);
+    color: var(--md-sys-color-on-surface);
+    box-shadow: var(--md-sys-elevation-2);
+}
+
+.m3-menu-item {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    width: 100%;
+    padding: 9px 12px;
+    border: none;
+    border-radius: var(--md-sys-shape-corner-medium);
+    background: transparent;
+    color: var(--md-sys-color-on-surface);
+    font-family: var(--md-ref-typeface-plain);
+    font-size: 0.875rem;
+    font-weight: 500;
+    text-align: left;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background-color 120ms ease;
+}
+
+.m3-menu-item:hover {
+    background-color: var(--md-sys-state-hover);
+}
+
+.m3-menu-item:active {
+    background-color: var(--md-sys-state-pressed);
+}
+
+.m3-menu-item-icon {
+    color: var(--md-sys-color-primary);
+    display: inline-flex;
+}
+
+/* ==========================================================================
+   Profile Header, Recent Names, External Links, Badges, Metadata Row
+   ========================================================================== */
+
+.sb-profile-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+
+.sb-profile-title-group {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+.sb-profile-name {
+    font-size: 1.5rem; /* M3 Headline Small (24px) */
+    line-height: 2rem;
+    font-weight: 500;
+    color: var(--md-sys-color-on-surface);
+    text-decoration: none;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.sb-profile-name:hover {
+    color: var(--md-sys-color-primary);
+    text-decoration: underline;
+}
+
+.sb-recent-wrapper {
+    position: relative;
+    flex-shrink: 0;
+}
+
+.sb-recent-btn {
+    width: 28px !important;
+    height: 28px !important;
+    background-color: var(--md-sys-color-secondary-container) !important;
+    color: var(--md-sys-color-on-secondary-container) !important;
+}
+
+.sb-recent-btn:hover {
+    background-color: var(--md-sys-color-surface-container-highest) !important;
+}
+
+.sb-recent-arrow {
+    transition: transform 160ms var(--md-sys-motion-expressive-spatial);
+}
+
+.sb-recent-arrow.is-open {
+    transform: rotate(180deg);
+}
+
+.sb-recent-menu {
+    position: absolute;
+    left: 0;
+    top: calc(100% + 6px);
+    z-index: 40;
+    min-width: 12rem;
+    padding: 8px 12px;
+    border: none;
+    border-radius: var(--md-sys-shape-corner-large); /* M3 Expressive Menu: 16dp */
+    background-color: var(--md-sys-color-surface-container-high);
+    color: var(--md-sys-color-on-surface);
+    box-shadow: var(--md-sys-elevation-2);
+    font-size: 0.875rem;
+}
+
+.sb-recent-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.sb-recent-item {
+    color: var(--md-sys-color-on-surface);
+    white-space: nowrap;
+}
+
+.sb-recent-empty {
+    color: var(--md-sys-color-on-surface-variant);
+    white-space: nowrap;
+}
+
+.sb-profile-links {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    flex-shrink: 0;
+}
+
+.sb-ext-link {
+    width: 30px !important;
+    height: 30px !important;
+}
+
+.sb-ext-link-icon {
+    width: 18px;
+    height: 18px;
+    border-radius: 3px;
+    display: block;
+}
+
+/* ==========================================================================
+   Official Material 3 Status Chips (matches m3.material.io chips/overview)
+   - 8dp (small) corner radius, compact 28px height, Roboto Flex 500
+   - High-contrast M3 tonal semantic fills (matching m3.material.io dark/light)
+   - M3 state-layer hover/active overlay (no text caret)
+   ========================================================================== */
+
+.sb-badge-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+}
+
+.m3-pill {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 28px;
+    padding: 0 11px;
+    border-radius: var(--md-sys-shape-corner-small); /* Official M3 Chip shape: 8dp */
+    font-family: var(--md-ref-typeface-plain);
+    font-size: 0.8125rem; /* 13px compact M3 Label */
+    font-weight: 500;
+    line-height: 1;
+    letter-spacing: 0.007em;
+    white-space: nowrap;
+    border: none;
+    overflow: hidden;
+    cursor: default;
+    user-select: none;
+    transition: box-shadow 140ms var(--md-sys-motion-standard);
+}
+
+.m3-pill::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background-color: currentColor;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 120ms ease;
+}
+
+.m3-pill:hover::after {
+    opacity: 0.1;
+}
+
+.m3-pill:active::after {
+    opacity: 0.15;
+}
+
+.sb-friend-row .m3-pill {
+    cursor: pointer;
+}
+
+/* M3 Tonal Semantic Chip Colors (crisp on both dark and light surfaces like m3.material.io) */
+.m3-pill-vac {
+    background-color: #ffd8df;
+    color: #5c0a1d;
+}
+
+.m3-pill-game {
+    background-color: #ffebb5;
+    color: #4a2800;
+}
+
+.m3-pill-community {
+    background-color: #f3d6ff;
+    color: #3f0e54;
+}
+
+.m3-pill-economy {
+    background-color: #ffe0cc;
+    color: #4e1f00;
+}
+
+.m3-pill-no-ban {
+    background-color: #c4eed0;
+    color: #072711;
+}
+
+.m3-pill-smurf {
+    background-color: #cce8ff;
+    color: #002e4a;
+}
+
+.m3-pill-smurf-recent {
+    background-color: #e0f1ff;
+    color: #053e63;
+}
+
+.sb-ban-detail-text {
+    font-size: 0.8125rem;
+    color: #fb7185;
+}
+
+html.light .sb-ban-detail-text {
+    color: #be123c;
+}
+
+/* ==========================================================================
+   Metadata Row (Account Age + CS2 Playtime + neatly tucked Copy button)
+   ========================================================================== */
+
+.sb-meta-row {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-top: 0.875rem;
+}
+
+.sb-meta-grid {
+    flex: 1 1 0%;
+    min-width: 0;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+    font-size: 0.875rem;
+}
+
+.sb-meta-term {
+    font-size: 0.75rem; /* M3 Label Medium */
+    font-weight: 500;
+    letter-spacing: 0.03em;
+    color: var(--md-sys-color-on-surface-variant);
+}
+
+.sb-meta-value {
+    margin-top: 2px;
+    color: var(--md-sys-color-on-surface);
+    font-weight: 500;
+}
+
+/* ==========================================================================
+   M3 Circular Loading Spinner
+   ========================================================================== */
+
+.sb-loading-box {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2rem 0;
+}
+
+.m3-spinner {
+    width: 32px;
+    height: 32px;
+    border: 3px solid var(--md-sys-color-surface-container-highest);
+    border-top-color: var(--md-sys-color-primary);
+    border-radius: 50%;
+    animation: m3-spin 0.8s linear infinite;
+}
+
+.m3-spinner-sm {
+    width: 18px;
+    height: 18px;
+    border-width: 2px;
+}
+
+@keyframes m3-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+/* ==========================================================================
+   Friends List — Official M3 Expressive Segmented List (Un-nested on surface)
+   - Directly on page surface below the profile card (zero nested cards)
+   - 16dp outer corners (first/last), 4dp inner corners, 2dp vertical gap
+   - Distinct surface-container-low item cards over darker page background
+   - M3 state-layer hover only (headline stays on-surface, never turns blue)
+   ========================================================================== */
+
+.sb-friends-section {
+    margin-top: 1.5rem;
+}
+
+.sb-friends-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: 0.625rem;
+    padding: 0 0.25rem;
+}
+
+.sb-friends-title {
+    margin: 0;
+    font-size: 1.125rem; /* M3 Title Medium/Large */
+    font-weight: 500;
+    color: var(--md-sys-color-on-surface);
+}
+
+.sb-friends-stats {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.375rem;
+    font-size: 0.8125rem;
+    color: var(--md-sys-color-on-surface-variant);
+}
+
+.sb-friend-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px; /* Official M3 Expressive Segmented List 2dp gap */
+}
+
+.sb-friend-entry {
+    margin: 0;
+    padding: 0;
+}
+
+.sb-friend-row {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.625rem 1.25rem; /* Generous 20px left/right padding clears 16dp outer arc cleanly */
+    background-color: var(--md-sys-color-surface-container-low);
+    color: inherit;
+    border-radius: var(--md-sys-shape-corner-extra-small); /* 4dp inner corners */
+    cursor: pointer;
+}
+
+.sb-friend-entry:first-child .sb-friend-row {
+    border-top-left-radius: var(--md-sys-shape-corner-large); /* 16dp outer top */
+    border-top-right-radius: var(--md-sys-shape-corner-large);
+}
+
+.sb-friend-entry:last-child .sb-friend-row {
+    border-bottom-left-radius: var(--md-sys-shape-corner-large); /* 16dp outer bottom */
+    border-bottom-right-radius: var(--md-sys-shape-corner-large);
+}
+
+.sb-friend-row:hover {
+    background-color: var(--md-sys-color-surface-container-high);
+}
+
+.sb-friend-row:active {
+    background-color: var(--md-sys-color-surface-container-highest);
+}
+
+.sb-friend-info {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+}
+
+.sb-friend-name {
+    font-size: 0.9375rem;
+    line-height: 1.3;
+    font-weight: 500;
+    color: var(--md-sys-color-on-surface);
+    text-decoration: none;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* Stretched native link across the whole friend card so middle-click / Ctrl+click / right-click work anywhere */
+.sb-friend-name::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    border-radius: inherit;
+}
+
+.sb-friend-id {
+    position: relative;
+    z-index: 2;
+    font-size: 0.75rem;
+    line-height: 1.25;
+    color: var(--md-sys-color-on-surface-variant);
+    text-decoration: none;
+    width: fit-content;
+}
+
+.sb-friend-id:hover {
+    text-decoration: underline;
+}
+
+.sb-friend-badges {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.375rem;
+    flex-shrink: 0;
+}
+
+.sb-empty-state {
+    padding: 1.5rem;
+    text-align: center;
+    font-size: 0.875rem;
+    color: var(--md-sys-color-on-surface-variant);
+    background-color: var(--md-sys-color-surface-container-low);
+    border-radius: var(--md-sys-shape-corner-large);
+}
+
+/* ==========================================================================
+   M3 Snackbar
+   ========================================================================== */
+
+.m3-snackbar {
+    position: fixed;
+    bottom: 1.25rem;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 80;
+    padding: 10px 16px;
+    border-radius: var(--md-sys-shape-corner-extra-small);
+    background-color: var(--md-sys-color-inverse-surface);
+    color: var(--md-sys-color-inverse-on-surface);
+    font-size: 0.875rem;
+    font-weight: 500;
+    box-shadow: var(--md-sys-elevation-2);
+    pointer-events: none;
+}
+
+/* ==========================================================================
+   Network Graph Page
+   ========================================================================== */
+
+.sb-network-root {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    background-color: var(--md-sys-color-background);
+    color: var(--md-sys-color-on-background);
+}
+
+.sb-network-header {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 10;
+    background-color: var(--md-sys-color-surface-container-low);
+    padding: 0.75rem 3.75rem 0.75rem 1rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.sb-network-legend {
+    position: absolute;
+    bottom: 1rem;
+    left: 1rem;
+    z-index: 10;
+    padding: 0.75rem 1rem;
+    width: auto;
+    font-size: 0.8125rem;
+    box-shadow: var(--md-sys-elevation-2);
+}
+
+.sb-network-legend-row {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 0.35rem;
+}
+
+.sb-legend-dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 9999px;
+    flex-shrink: 0;
+}
+
+.sb-network-status-pill {
+    position: fixed;
+    top: 4.5rem;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 60;
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    padding: 0.5rem 0.875rem;
+    width: auto;
+    font-size: 0.8125rem;
+    box-shadow: var(--md-sys-elevation-2);
+}
+
+.sb-network-tooltip {
+    position: fixed;
+    z-index: 70;
+    pointer-events: none;
+    padding: 0.5rem 0.75rem;
+    width: auto;
+    font-size: 0.8125rem;
+    white-space: pre-line;
+    box-shadow: var(--md-sys-elevation-2);
+}
+
+.sb-network-center-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-color: var(--md-sys-color-background);
+    padding: 1rem;
+}
