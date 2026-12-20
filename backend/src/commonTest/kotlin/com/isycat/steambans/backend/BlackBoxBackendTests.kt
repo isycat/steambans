@@ -56,6 +56,8 @@ class BlackBoxBackendTests {
         mockMode: Boolean = false,
         steamApiKey: String = "blackbox-secret-key",
         unreachableUpstream: Boolean = false,
+        rateLimitBurst: Int = 180,
+        rateLimitRps: Double = 20.0,
         block: suspend (backendBaseUrl: String, fakeSteam: FakeSteamApiServer, client: io.ktor.client.HttpClient) -> Unit,
     ) = runBlocking {
         val staticDir = prepareTestStaticDir()
@@ -76,6 +78,8 @@ class BlackBoxBackendTests {
             mockSteamApi = mockMode,
             retryBaseDelayMs = 10L,
             maxRetryAttempts = 3,
+            rateLimitBurst = rateLimitBurst,
+            rateLimitRps = rateLimitRps,
         )
 
         val backendServer = embeddedServer(CIO, port = 0, host = "127.0.0.1") {
@@ -280,5 +284,84 @@ class BlackBoxBackendTests {
         // 4. Requesting a static directory with a dotted path (non-SPA) safely returns 404 (never crashes)
         val dirRes = client.get("$baseUrl/fonts/nonexistent.woff2")
         assertEquals(HttpStatusCode.NotFound, dirRes.status)
+    }
+
+    @Test
+    fun enforcesSecurityHeadersStrictCspAndQueryValidation() = withBlackBoxServers { baseUrl, fakeSteam, client ->
+        // 1. Security headers + strict script-src 'self' CSP on HTML pages
+        val homeRes = client.get("$baseUrl/")
+        assertEquals(HttpStatusCode.OK, homeRes.status)
+        assertEquals("nosniff", homeRes.headers["X-Content-Type-Options"])
+        assertEquals("DENY", homeRes.headers["X-Frame-Options"])
+        assertEquals("strict-origin-when-cross-origin", homeRes.headers["Referrer-Policy"])
+        assertEquals("same-origin", homeRes.headers["Cross-Origin-Opener-Policy"])
+        val csp = homeRes.headers["Content-Security-Policy"] ?: ""
+        assertTrue(csp.contains("script-src 'self'"), "Expected strict script-src 'self' CSP, got: $csp")
+        assertTrue(csp.contains("frame-ancestors 'none'"), "Expected frame-ancestors 'none' in CSP")
+
+        // 2. Rejects invalid / oversized steamids batches and strips unknown cache-busting params
+        val badBatch = client.get("$baseUrl/steamapi/ISteamUser/GetPlayerSummaries/v0002/?steamids=notanumber")
+        assertEquals(HttpStatusCode.BadRequest, badBatch.status)
+        assertEquals(0, fakeSteam.recordedRequests.size)
+
+        val tooManyIds = (1..101).joinToString(",") { (76561197960265728L + it).toString() }
+        val overLimit = client.get("$baseUrl/steamapi/ISteamUser/GetPlayerSummaries/v0002/?steamids=$tooManyIds")
+        assertEquals(HttpStatusCode.BadRequest, overLimit.status)
+        assertEquals(0, fakeSteam.recordedRequests.size)
+
+        val badRel = client.get("$baseUrl/steamapi/ISteamUser/GetFriendList/v0001/?steamid=${FakeSteamApiData.TEST_STEAM_ID}&relationship=evil")
+        assertEquals(HttpStatusCode.BadRequest, badRel.status)
+        assertEquals(0, fakeSteam.recordedRequests.size)
+
+        // 3. Unknown query parameters are stripped and do not bypass the response cache
+        val r1 = client.get("$baseUrl/steamapi/ISteamUser/ResolveVanityURL/v0001/?vanityurl=gabelogannewell&cachebust=1")
+        assertEquals(HttpStatusCode.OK, r1.status)
+        assertEquals(1, fakeSteam.recordedRequests.size)
+        assertFalse(fakeSteam.recordedRequests.last().queryParams.containsKey("cachebust"))
+
+        val r2 = client.get("$baseUrl/steamapi/ISteamUser/ResolveVanityURL/v0001/?vanityurl=gabelogannewell&cachebust=2")
+        assertEquals(HttpStatusCode.OK, r2.status)
+        assertEquals(1, fakeSteam.recordedRequests.size, "Junk params must not bypass response cache")
+
+        // 4. Canonicalized steamids order shares the same cache entry
+        fakeSteam.reset()
+        val idA = FakeSteamApiData.mockFriends[0]
+        val idB = FakeSteamApiData.mockFriends[1]
+        val b1 = client.get("$baseUrl/steamapi/ISteamUser/GetPlayerBans/v1/?steamids=$idB,$idA")
+        assertEquals(HttpStatusCode.OK, b1.status)
+        assertEquals(1, fakeSteam.recordedRequests.size)
+        val b2 = client.get("$baseUrl/steamapi/ISteamUser/GetPlayerBans/v1/?steamids=$idA,$idB,$idA")
+        assertEquals(HttpStatusCode.OK, b2.status)
+        assertEquals(1, fakeSteam.recordedRequests.size, "Reordered/duplicate steamids should hit cache")
+
+        // 5. Encoded traversal in static route never leaks files
+        val encodedTraversal = client.get("$baseUrl/%2e%2e/index.html")
+        assertEquals(HttpStatusCode.NotFound, encodedTraversal.status)
+    }
+
+    @Test
+    fun rateLimitsPerClientIpWithoutXForwardedForSpoofBypass() = withBlackBoxServers(
+        rateLimitBurst = 3,
+        rateLimitRps = 0.001,
+    ) { baseUrl, _, client ->
+        val url = "$baseUrl/steamapi/ISteamUser/ResolveVanityURL/v0001/?vanityurl=gabelogannewell"
+        // Client tries rotating the leftmost X-Forwarded-For while rightmost GFE IP stays the same
+        for (i in 1..3) {
+            val res = client.get(url) {
+                header(HttpHeaders.XForwardedFor, "10.0.0.$i, 203.0.113.42")
+            }
+            assertEquals(HttpStatusCode.OK, res.status, "Request $i should be within burst")
+        }
+        val throttled = client.get(url) {
+            header(HttpHeaders.XForwardedFor, "10.0.0.99, 203.0.113.42")
+        }
+        assertEquals(HttpStatusCode.TooManyRequests, throttled.status)
+        assertTrue((throttled.headers[HttpHeaders.RetryAfter]?.toIntOrNull() ?: 0) >= 1)
+
+        // Different rightmost client IP still has its own independent bucket
+        val otherClient = client.get(url) {
+            header(HttpHeaders.XForwardedFor, "198.51.100.7")
+        }
+        assertEquals(HttpStatusCode.OK, otherClient.status)
     }
 }

@@ -9,6 +9,7 @@ import androidx.compose.runtime.setValue
 import com.isycat.steambans.frontend.state.M3ResponsiveState
 import com.isycat.steambans.shared.logic.AccountAgeFormatter
 import com.isycat.steambans.shared.logic.SmurfMatcher
+import com.isycat.steambans.shared.logic.SteamInputParser
 import com.isycat.steambans.shared.model.FriendData
 import com.isycat.steambans.shared.model.ProfileSummary
 import com.isycat.steambans.shared.model.SmurfMatchType
@@ -38,6 +39,7 @@ fun ProfileSection(
     isLoading: Boolean,
     responsive: M3ResponsiveState,
     onToast: (String) -> Unit,
+    onSelectFriend: ((String) -> Unit)? = null,
 ) {
     var isRecentNamesOpen by remember { mutableStateOf(false) }
     var recentNamesElement by remember { mutableStateOf<HTMLElement?>(null) }
@@ -81,8 +83,12 @@ fun ProfileSection(
     Section(attrs = { classes("m3-card", "m3-card-profile") }) {
         Div(attrs = { classes("sb-profile-header") }) {
             Div(attrs = { classes("sb-profile-title-group") }) {
+                val safeProfileUrl = SteamInputParser.sanitizeSteamProfileUrl(
+                    profileUrl = summary?.profileUrl,
+                    fallbackSteamId64 = summary?.id64,
+                )
                 A(
-                    href = summary?.profileUrl?.ifBlank { "#" } ?: "#",
+                    href = safeProfileUrl,
                     attrs = {
                         target(ATarget.Blank)
                         attr("rel", "noopener noreferrer")
@@ -219,6 +225,7 @@ fun ProfileSection(
                 mainProfile = summary,
                 analysis = friendsAnalysis,
                 emptyMessage = friendsEmptyMessage,
+                onSelectFriend = onSelectFriend,
             )
         }
     }

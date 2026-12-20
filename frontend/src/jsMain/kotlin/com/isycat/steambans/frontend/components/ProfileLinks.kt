@@ -28,6 +28,11 @@ private fun ExternalLinkButton(
             alt = alt,
             attrs = {
                 classes("sb-ext-link-icon")
+                attr("loading", "lazy")
+                attr("decoding", "async")
+                attr("referrerpolicy", "no-referrer")
+                attr("width", "18")
+                attr("height", "18")
             },
         )
     }

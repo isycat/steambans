@@ -11,6 +11,7 @@ import kotlin.math.min
 object SmurfMatcher {
     private const val MINIMUM_DIRECT_STRENGTH = 0.85
     private const val TRANSLITERATED_SCORE_SCALE = 0.94
+    private const val MAX_ANALYZED_NAME_LENGTH = 128
 
     private val whitespaceRegex = Regex("\\s+")
     private val promoDomainRegex = Regex(
@@ -248,7 +249,8 @@ object SmurfMatcher {
     }
 
     fun prepareName(name: String): PreparedName {
-        val trimmed = stripInvisible(name).trim()
+        val bounded = if (name.length > MAX_ANALYZED_NAME_LENGTH) name.substring(0, MAX_ANALYZED_NAME_LENGTH) else name
+        val trimmed = stripInvisible(bounded).trim()
         if (trimmed.isEmpty() || trimmed.equals("unknown", ignoreCase = true)) {
             return PreparedName(
                 original = name,

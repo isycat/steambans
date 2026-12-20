@@ -42,6 +42,11 @@ object SteamApiClient {
 
     private fun checkBackendAvailability(res: Response) {
         val status = res.status.toInt()
+        if (!res.ok && status == 429) {
+            throw IllegalStateException(
+                "Too many requests. Please wait a moment and try again.",
+            )
+        }
         if (!res.ok && (status == 502 || status == 503 || status == 504)) {
             throw IllegalStateException(
                 "Unable to connect to backend server. The server may be down or unavailable.",
@@ -74,7 +79,7 @@ object SteamApiClient {
     }
 
     suspend fun getPlayerSummaryOrNull(steamId64: String): SteamPlayer? {
-        val res = safeFetch("$API_BASE/ISteamUser/GetPlayerSummaries/v0002/?steamids=$steamId64")
+        val res = safeFetch("$API_BASE/ISteamUser/GetPlayerSummaries/v0002/?steamids=${encodeURIComponent(steamId64)}")
         checkBackendAvailability(res)
         if (!res.ok) throw IllegalStateException("Failed to fetch player summary: ${res.statusText}")
 
@@ -89,7 +94,7 @@ object SteamApiClient {
 
     suspend fun getRecentNamesResult(steamId64: String): AliasesFetchResult {
         return try {
-            val res = safeFetch("$API_BASE/ISteamUser/GetPlayerAliases/v1/?steamid=$steamId64")
+            val res = safeFetch("$API_BASE/ISteamUser/GetPlayerAliases/v1/?steamid=${encodeURIComponent(steamId64)}")
             val status = res.status.toInt()
             if (status == 429) {
                 return AliasesFetchResult(emptyList(), ok = false, rateLimited = true)
@@ -109,7 +114,7 @@ object SteamApiClient {
     }
 
     suspend fun getPlayerBans(steamId64: String): BanInfo {
-        val res = safeFetch("$API_BASE/ISteamUser/GetPlayerBans/v1/?steamids=$steamId64")
+        val res = safeFetch("$API_BASE/ISteamUser/GetPlayerBans/v1/?steamids=${encodeURIComponent(steamId64)}")
         checkBackendAvailability(res)
         if (!res.ok) throw IllegalStateException("Failed to fetch player bans: ${res.statusText}")
 
@@ -122,7 +127,7 @@ object SteamApiClient {
         val cached = SteamCache.getFriendsList(steamId64)
         if (cached != null) return cached
 
-        val res = safeFetch("$API_BASE/ISteamUser/GetFriendList/v0001/?steamid=$steamId64&relationship=friend")
+        val res = safeFetch("$API_BASE/ISteamUser/GetFriendList/v0001/?steamid=${encodeURIComponent(steamId64)}&relationship=friend")
         checkBackendAvailability(res)
 
         if (!res.ok) {
@@ -175,7 +180,8 @@ object SteamApiClient {
 
     suspend fun getPlayersBatch(steamIds: List<String>): List<SteamPlayer> {
         return fetchBatchesBounded(steamIds) { chunk ->
-            val res = safeFetch("$API_BASE/ISteamUser/GetPlayerSummaries/v0002/?steamids=${chunk.joinToString(",")}")
+            val encodedIds = chunk.joinToString(",") { encodeURIComponent(it) }
+            val res = safeFetch("$API_BASE/ISteamUser/GetPlayerSummaries/v0002/?steamids=$encodedIds")
             if (!res.ok) return@fetchBatchesBounded emptyList()
             val data = SteamJson.decodeFromString<PlayerSummariesResponse>(res.text().await())
             data.response.players
@@ -184,7 +190,8 @@ object SteamApiClient {
 
     suspend fun getBansBatch(steamIds: List<String>): List<BanInfo> {
         return fetchBatchesBounded(steamIds) { chunk ->
-            val res = safeFetch("$API_BASE/ISteamUser/GetPlayerBans/v1/?steamids=${chunk.joinToString(",")}")
+            val encodedIds = chunk.joinToString(",") { encodeURIComponent(it) }
+            val res = safeFetch("$API_BASE/ISteamUser/GetPlayerBans/v1/?steamids=$encodedIds")
             if (!res.ok) return@fetchBatchesBounded emptyList()
             val data = SteamJson.decodeFromString<PlayerBansResponse>(res.text().await())
             data.players
@@ -194,7 +201,7 @@ object SteamApiClient {
     suspend fun getCs2Playtime(steamId64: String): Int? {
         return try {
             val url =
-                "$API_BASE/IPlayerService/GetOwnedGames/v1/?steamid=$steamId64&appids_filter%5B0%5D=$CS2_APP_ID&include_played_free_games=1"
+                "$API_BASE/IPlayerService/GetOwnedGames/v1/?steamid=${encodeURIComponent(steamId64)}&appids_filter%5B0%5D=$CS2_APP_ID&include_played_free_games=1"
             val res = safeFetch(url)
             checkBackendAvailability(res)
             if (!res.ok) return null

@@ -861,6 +861,8 @@ html.light .sb-ban-detail-text {
 .sb-friend-entry {
     margin: 0;
     padding: 0;
+    content-visibility: auto;
+    contain-intrinsic-size: auto 56px;
 }
 
 .sb-friend-row {

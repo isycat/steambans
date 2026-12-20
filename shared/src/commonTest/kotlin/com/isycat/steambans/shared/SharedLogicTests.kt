@@ -372,6 +372,37 @@ class SharedLogicTests {
     }
 
     @Test
+    fun sanitizesProfileUrlsAndBoundsHostileInputs() {
+        assertEquals(
+            "https://steamcommunity.com/id/gabelogannewell/",
+            SteamInputParser.sanitizeSteamProfileUrl("https://steamcommunity.com/id/gabelogannewell/"),
+        )
+        assertEquals(
+            "https://steamcommunity.com/profiles/76561197960287930/",
+            SteamInputParser.sanitizeSteamProfileUrl("http://steamcommunity.com/profiles/76561197960287930/"),
+        )
+        assertEquals(
+            "https://steamcommunity.com/profiles/76561197960287930",
+            SteamInputParser.sanitizeSteamProfileUrl("javascript:alert(1)", "76561197960287930"),
+        )
+        assertEquals(
+            "https://steamcommunity.com/profiles/76561197960287930",
+            SteamInputParser.sanitizeSteamProfileUrl("https://evil.example/id/phish", "76561197960287930"),
+        )
+        assertEquals("#", SteamInputParser.sanitizeSteamProfileUrl("javascript:alert(1)", null))
+        assertEquals("#", SteamInputParser.sanitizeSteamProfileUrl("data:text/html,<script>", "not-a-steamid"))
+
+        assertFailsWith<IllegalArgumentException> {
+            SteamInputParser.parseSteamInput("a".repeat(600))
+        }
+
+        // Oversized names are bounded cleanly without errors
+        val longA = "ShadowWolf_" + "z".repeat(400)
+        val longB = "ShadowWolf_" + "z".repeat(400)
+        assertTrue(SmurfMatcher.getNameSimilarity(longA, longB) >= 0.9)
+    }
+
+    @Test
     fun formatsAccountAgeAndTextSummary() {
         val date = AccountAgeFormatter.epochSecondsToDate(1063407589L) // Sep 12, 2003
         assertEquals(SimpleDate(2003, 9, 12), date)

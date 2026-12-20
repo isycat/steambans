@@ -19,38 +19,15 @@
             src: url('/fonts/roboto-flex-latin.woff2') format('woff2');
         }
         html { scrollbar-gutter: stable; }
-        html.dark, body.dark { background-color: #0d121a; color: #e6edf5; }
-        html.light, body.light { background-color: #eff3f9; color: #141c26; }
+        html.dark, html.dark body { background-color: #0d121a; color: #e6edf5; }
+        html.light, html.light body { background-color: #eff3f9; color: #141c26; }
         body { margin: 0; font-family: 'Roboto Flex', system-ui, -apple-system, sans-serif; }
     </style>
-    <script>
-        (function () {
-            try {
-                const stored = localStorage.getItem('theme');
-                if (stored === 'light') {
-                    document.documentElement.classList.remove('dark');
-                    document.documentElement.classList.add('light');
-                } else {
-                    document.documentElement.classList.remove('light');
-                    document.documentElement.classList.add('dark');
-                }
-            } catch (e) {
-                document.documentElement.classList.add('dark');
-            }
-        })();
-    </script>
-    <link href="/material3.css?v=14" rel="stylesheet">
+    <script src="/theme-init.js"></script>
+    <link href="/material3.css?v=15" rel="stylesheet">
 </head>
-<body class="dark">
-<script>
-    (function () {
-        if (document.documentElement.classList.contains('light')) {
-            document.body.classList.remove('dark');
-            document.body.classList.add('light');
-        }
-    })();
-</script>
+<body>
 <div id="root"></div>
-<script src="/steambans-frontend.js?v=14" defer></script>
+<script src="/steambans-frontend.js?v=15" defer></script>
 </body>
 </html>

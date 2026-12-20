@@ -8,25 +8,25 @@ object SteamInputParser {
     private const val MAX_UINT32 = 4294967295L
     private const val MIN_STEAM_ID_64 = STEAM_ID_64_BASE + 1L
     private const val MAX_STEAM_ID_64 = STEAM_ID_64_BASE + MAX_UINT32
+    private const val MAX_INPUT_LENGTH = 512
 
-    private val steamId64DigitsRegex = Regex("^\\d{17}$")
-    private val steamId32DigitsRegex = Regex("^[1-9]\\d{0,9}$")
-    private val digitsOnlyRegex = Regex("^\\d+$")
-    private val oldSteamIdRegex = Regex("^STEAM_([0-5]):([01]):(\\d+)$", RegexOption.IGNORE_CASE)
-    private val steamId3Regex = Regex("^\\[?U:1:(\\d+)\\]?$", RegexOption.IGNORE_CASE)
+    private val oldSteamIdRegex = Regex("^STEAM_([0-5]):([01]):(\\d{1,10})$", RegexOption.IGNORE_CASE)
+    private val steamId3Regex = Regex("^\\[?U:1:(\\d{1,10})\\]?$", RegexOption.IGNORE_CASE)
     private val urlRegex = Regex("^(?:https?://)?((?:www\\.)?steamcommunity\\.com)(/.*)?$", RegexOption.IGNORE_CASE)
     private val vanityPathRegex = Regex("^/id/([^/]+)(?:/.*)?$", RegexOption.IGNORE_CASE)
     private val profilesPathRegex = Regex("^/profiles/([^/]+)(?:/.*)?$", RegexOption.IGNORE_CASE)
     private val singleSegmentRegex = Regex("^/([^/]+)$")
 
+    private fun isAsciiDigits(value: String): Boolean = value.isNotEmpty() && value.all { it in '0'..'9' }
+
     fun isValidSteamId64(value: String): Boolean {
-        if (!steamId64DigitsRegex.matches(value)) return false
+        if (value.length != 17 || !isAsciiDigits(value)) return false
         val numeric = value.toLongOrNull() ?: return false
         return numeric in MIN_STEAM_ID_64..MAX_STEAM_ID_64
     }
 
     fun isValidSteamId32(value: String): Boolean {
-        if (!steamId32DigitsRegex.matches(value)) return false
+        if (value.isEmpty() || value.length > 10 || value[0] !in '1'..'9' || !isAsciiDigits(value)) return false
         val numeric = value.toLongOrNull() ?: return false
         return numeric in 1L..MAX_UINT32
     }
@@ -35,6 +35,9 @@ object SteamInputParser {
         val str = raw.trim()
         if (str.isEmpty()) {
             throw IllegalArgumentException("Please enter a Steam profile name, URL, or ID.")
+        }
+        if (str.length > MAX_INPUT_LENGTH) {
+            throw IllegalArgumentException("Input is too long. Please enter a valid Steam name, URL, or ID.")
         }
 
         // Full or scheme-less Steam Community URL form
@@ -250,12 +253,36 @@ object SteamInputParser {
      */
     fun extractVanityFromProfileUrl(profileUrl: String): String? {
         val trimmed = profileUrl.trim()
-        if (trimmed.isEmpty()) return null
+        if (trimmed.isEmpty() || trimmed.length > MAX_INPUT_LENGTH) return null
         val match = urlRegex.matchEntire(trimmed) ?: return null
         val pathOnly = match.groupValues[2].substringBefore('?').substringBefore('#')
         val vanity = vanityPathRegex.matchEntire(pathOnly)?.groupValues?.get(1)?.trim()
             ?.takeIf { it.isNotEmpty() } ?: return null
-        if (digitsOnlyRegex.matches(vanity)) return null
+        if (isAsciiDigits(vanity)) return null
         return vanity
+    }
+
+    /**
+     * Sanitizes a Steam profile URL for safe use in `<a href>`. Only permits `https://` or `http://`
+     * URLs pointing to `steamcommunity.com`, upgrading `http://` to `https://` and falling back to
+     * `/profiles/<fallbackSteamId64>` (or `#`) to prevent `javascript:` or open-redirect injection.
+     */
+    fun sanitizeSteamProfileUrl(profileUrl: String?, fallbackSteamId64: String? = null): String {
+        val trimmed = profileUrl?.trim().orEmpty()
+        if (trimmed.isNotEmpty() && trimmed.length <= MAX_INPUT_LENGTH) {
+            val match = urlRegex.matchEntire(trimmed)
+            if (match != null && (trimmed.startsWith("https://", ignoreCase = true) || trimmed.startsWith("http://", ignoreCase = true))) {
+                val host = match.groupValues[1].lowercase()
+                val path = match.groupValues[2]
+                if (path.startsWith("/id/", ignoreCase = true) || path.startsWith("/profiles/", ignoreCase = true)) {
+                    return "https://$host$path"
+                }
+            }
+        }
+        return if (fallbackSteamId64 != null && isValidSteamId64(fallbackSteamId64)) {
+            "https://steamcommunity.com/profiles/$fallbackSteamId64"
+        } else {
+            "#"
+        }
     }
 }

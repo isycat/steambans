@@ -25,6 +25,7 @@ fun FriendsList(
     mainProfile: ProfileSummary,
     analysis: SmurfMatcher.FriendsAnalysis? = null,
     emptyMessage: String? = null,
+    onSelectFriend: ((String) -> Unit)? = null,
 ) {
     if (friends.isEmpty()) {
         Div(attrs = { classes("sb-empty-state") }) {
@@ -72,6 +73,7 @@ fun FriendsList(
                 FriendListItem(
                     friend = friend,
                     smurfMatch = matchesById[friend.player.steamid],
+                    onSelectFriend = onSelectFriend,
                 )
             }
         }
@@ -82,6 +84,7 @@ fun FriendsList(
 private fun FriendListItem(
     friend: FriendData,
     smurfMatch: SmurfMatch?,
+    onSelectFriend: ((String) -> Unit)? = null,
 ) {
     val profilePath = "/${friend.player.steamid}"
 
@@ -92,6 +95,15 @@ private fun FriendListItem(
                     href = profilePath,
                     attrs = {
                         classes("sb-friend-name")
+                        if (onSelectFriend != null) {
+                            onClick { event ->
+                                // Preserve native middle/Ctrl/Cmd/Shift-click for opening in new tab/window
+                                if (!event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey && event.button.toInt() == 0) {
+                                    event.preventDefault()
+                                    onSelectFriend(friend.player.steamid)
+                                }
+                            }
+                        }
                     },
                 ) {
                     Text(friend.player.personaname)

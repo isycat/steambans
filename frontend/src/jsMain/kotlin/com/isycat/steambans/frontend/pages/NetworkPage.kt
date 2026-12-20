@@ -12,10 +12,12 @@ import com.isycat.steambans.frontend.data.SteamApiClient
 import com.isycat.steambans.frontend.data.SteamCache
 import com.isycat.steambans.frontend.state.M3ResponsiveState
 import com.isycat.steambans.shared.logic.SmurfMatcher
+import com.isycat.steambans.shared.logic.SteamInputParser
 import com.isycat.steambans.shared.model.BanInfo
 import com.isycat.steambans.shared.model.FriendData
 import com.isycat.steambans.shared.model.ProfileSummary
 import kotlinx.browser.window
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -50,6 +52,11 @@ fun NetworkPage(responsive: M3ResponsiveState) {
             }
 
             val steamId = match.groupValues[1]
+            if (!SteamInputParser.isValidSteamId64(steamId)) {
+                error = "Invalid SteamID64 in URL. Please navigate from a valid profile page."
+                isLoading = false
+                return@LaunchedEffect
+            }
             loadingStatus = "Loading root profile and friends..."
 
             val cachedProfile = SteamCache.getFriend(steamId)
@@ -152,6 +159,16 @@ fun NetworkPage(responsive: M3ResponsiveState) {
             loadingStatus = "Loading friends of friends (0/${friendIds.size})..."
 
             val fofMap = mutableMapOf<String, List<FriendData>>()
+            // Share already-loaded profiles and coalesce in-flight fetches across workers to avoid duplicate
+            // Steam API calls for mutual friends shared by multiple depth-1 friends.
+            val knownById = mutableMapOf<String, FriendData>().apply {
+                put(steamId, FriendData(player = player, bans = bans))
+                for (fd in friendsData) {
+                    put(fd.player.steamid, fd)
+                }
+            }
+            val inFlightById = mutableMapOf<String, CompletableDeferred<FriendData?>>()
+
             var completedCount = 0
             var nextFriendIdx = 0
             val workerCount = minOf(FOF_FETCH_CONCURRENCY, friendIds.size)
@@ -169,27 +186,87 @@ fun NetworkPage(responsive: M3ResponsiveState) {
                                 val fofIds = fofList.map { it.steamid }
                                 counts[friendId] = fofIds.size
                                 if (fofIds.isNotEmpty()) {
-                                    val fofLookup = SteamCache.getFriends(fofIds)
-                                    val fofData = fofLookup.cached.values.toMutableList()
-                                    if (fofLookup.missing.isNotEmpty()) {
-                                        val (fofPlayers, fofBans) = coroutineScope {
-                                            val ps = async { SteamApiClient.getPlayersBatch(fofLookup.missing) }
-                                            val bs = async { SteamApiClient.getBansBatch(fofLookup.missing) }
-                                            ps.await() to bs.await()
+                                    val resolved = linkedMapOf<String, FriendData>()
+                                    val waitDeferreds = mutableListOf<CompletableDeferred<FriendData?>>()
+                                    val needCacheCheck = mutableListOf<String>()
+
+                                    for (id in fofIds) {
+                                        val inMem = knownById[id]
+                                        if (inMem != null) {
+                                            resolved[id] = inMem
+                                        } else {
+                                            val pending = inFlightById[id]
+                                            if (pending != null) {
+                                                waitDeferreds.add(pending)
+                                            } else {
+                                                needCacheCheck.add(id)
+                                            }
                                         }
-                                        val fofBansMap = fofBans.associateBy { it.steamId }
-                                        val fofToCache = linkedMapOf<String, FriendData>()
-                                        for (fp in fofPlayers) {
-                                            val data = FriendData(
-                                                player = fp,
-                                                bans = fofBansMap[fp.steamid] ?: BanInfo(steamId = fp.steamid),
-                                            )
-                                            fofData.add(data)
-                                            fofToCache[fp.steamid] = data
-                                        }
-                                        SteamCache.setFriends(fofToCache)
                                     }
-                                    fofMap[friendId] = fofData
+
+                                    if (needCacheCheck.isNotEmpty()) {
+                                        val fofLookup = SteamCache.getFriends(needCacheCheck)
+                                        for ((id, data) in fofLookup.cached) {
+                                            knownById[id] = data
+                                            resolved[id] = data
+                                        }
+
+                                        // Re-check inFlight for missing IDs and claim ownership of fetching them
+                                        val ownedFetchIds = mutableListOf<String>()
+                                        val ownedDeferreds = mutableMapOf<String, CompletableDeferred<FriendData?>>()
+                                        for (id in fofLookup.missing) {
+                                            val existingPending = inFlightById[id]
+                                            if (existingPending != null) {
+                                                waitDeferreds.add(existingPending)
+                                            } else {
+                                                val def = CompletableDeferred<FriendData?>()
+                                                inFlightById[id] = def
+                                                ownedFetchIds.add(id)
+                                                ownedDeferreds[id] = def
+                                            }
+                                        }
+
+                                        if (ownedFetchIds.isNotEmpty()) {
+                                            try {
+                                                val (fofPlayers, fofBans) = coroutineScope {
+                                                    val ps = async { SteamApiClient.getPlayersBatch(ownedFetchIds) }
+                                                    val bs = async { SteamApiClient.getBansBatch(ownedFetchIds) }
+                                                    ps.await() to bs.await()
+                                                }
+                                                val fofBansMap = fofBans.associateBy { it.steamId }
+                                                val fofToCache = linkedMapOf<String, FriendData>()
+                                                for (fp in fofPlayers) {
+                                                    val data = FriendData(
+                                                        player = fp,
+                                                        bans = fofBansMap[fp.steamid] ?: BanInfo(steamId = fp.steamid),
+                                                    )
+                                                    knownById[fp.steamid] = data
+                                                    resolved[fp.steamid] = data
+                                                    fofToCache[fp.steamid] = data
+                                                }
+                                                SteamCache.setFriends(fofToCache)
+                                                for ((id, def) in ownedDeferreds) {
+                                                    inFlightById.remove(id)
+                                                    def.complete(knownById[id])
+                                                }
+                                            } catch (err: Throwable) {
+                                                for ((id, def) in ownedDeferreds) {
+                                                    inFlightById.remove(id)
+                                                    def.complete(null)
+                                                }
+                                                throw err
+                                            }
+                                        }
+                                    }
+
+                                    for (def in waitDeferreds) {
+                                        val fetched = def.await()
+                                        if (fetched != null) {
+                                            resolved[fetched.player.steamid] = fetched
+                                        }
+                                    }
+
+                                    fofMap[friendId] = resolved.values.toList()
                                     friendsOfFriends = fofMap.toMap()
                                     friendCounts = counts.toMap()
                                 }

@@ -9,10 +9,12 @@ import io.ktor.client.HttpClient
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.Parameters
 import io.ktor.http.URLBuilder
 import io.ktor.http.takeFrom
 import io.ktor.server.application.Application
 import io.ktor.server.application.ApplicationCall
+import io.ktor.server.application.createApplicationPlugin
 import io.ktor.server.application.install
 import io.ktor.server.plugins.statuspages.StatusPages
 import io.ktor.server.request.path
@@ -24,6 +26,30 @@ import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
 import io.ktor.server.routing.route
 import io.ktor.server.routing.routing
+
+private const val MAX_BATCH_STEAM_IDS = 100
+private const val MAX_VANITY_LENGTH = 64
+private const val HTML_CONTENT_SECURITY_POLICY =
+    "default-src 'self'; " +
+        "script-src 'self'; " +
+        "style-src 'self' 'unsafe-inline'; " +
+        "img-src 'self' data: https://www.faceit.com https://csstats.gg https://leetify.com https://cstracker.gg; " +
+        "font-src 'self'; " +
+        "connect-src 'self'; " +
+        "object-src 'none'; " +
+        "base-uri 'self'; " +
+        "frame-ancestors 'none'; " +
+        "form-action 'self'"
+
+private val SecurityHeadersPlugin = createApplicationPlugin("SecurityHeaders") {
+    onCall { call ->
+        call.response.header("X-Content-Type-Options", "nosniff")
+        call.response.header("X-Frame-Options", "DENY")
+        call.response.header("Referrer-Policy", "strict-origin-when-cross-origin")
+        call.response.header("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=()")
+        call.response.header("Cross-Origin-Opener-Policy", "same-origin")
+    }
+}
 
 private val allowedSteamApiPaths: Set<String> = setOf(
     "/ISteamUser/ResolveVanityURL/v0001/",
@@ -44,10 +70,17 @@ fun Application.steambansModule(
     )
     val upstreamCache = UpstreamResponseCache()
     val staticCache = StaticAssetCache()
+    val rateLimiter = IpRateLimiter(
+        burst = config.rateLimitBurst,
+        refillPerSecond = config.rateLimitRps,
+    )
+
+    install(SecurityHeadersPlugin)
 
     install(StatusPages) {
         status(HttpStatusCode.NotFound, HttpStatusCode.Forbidden, HttpStatusCode.InternalServerError) { call, status ->
             if (!call.request.path().startsWith("/steamapi")) {
+                call.response.header("Content-Security-Policy", HTML_CONTENT_SECURITY_POLICY)
                 call.respondText(
                     text = ErrorPageRenderer.render(status.value),
                     contentType = ContentType.Text.Html,
@@ -55,14 +88,17 @@ fun Application.steambansModule(
                 )
             }
         }
-        exception<Throwable> { call, cause ->
+        exception<Throwable> { call, _ ->
+            // Never reflect raw exception messages to HTTP clients (upstream URLs contain STEAM_API_KEY).
             if (call.request.path().startsWith("/steamapi")) {
+                call.response.header(HttpHeaders.CacheControl, "no-store")
                 call.respondText(
-                    text = "Error proxying request: ${cause.message}",
-                    contentType = ContentType.Text.Plain,
+                    text = """{"error":"Internal proxy error"}""",
+                    contentType = ContentType.Application.Json,
                     status = HttpStatusCode.InternalServerError,
                 )
             } else {
+                call.response.header("Content-Security-Policy", HTML_CONTENT_SECURITY_POLICY)
                 call.respondText(
                     text = ErrorPageRenderer.render(HttpStatusCode.InternalServerError.value),
                     contentType = ContentType.Text.Html,
@@ -81,7 +117,7 @@ fun Application.steambansModule(
             if (config.mockSteamApi) {
                 mountMockSteamApiRoutes()
             } else {
-                mountProxySteamApiRoutes(config, steamApiClient, upstreamCache)
+                mountProxySteamApiRoutes(config, steamApiClient, upstreamCache, rateLimiter)
             }
         }
 
@@ -112,11 +148,15 @@ fun Application.steambansModule(
                 if (asset != null) {
                     val cacheHeader = when {
                         sanitized == "index.html" -> "no-store"
-                        sanitized.endsWith(".css") || sanitized == "steambans-frontend.js" -> "no-cache, must-revalidate"
+                        sanitized.endsWith(".css") || sanitized == "steambans-frontend.js" || sanitized == "theme-init.js" ->
+                            "no-cache, must-revalidate"
                         else -> "public, max-age=86400"
                     }
                     call.response.header(HttpHeaders.CacheControl, cacheHeader)
                     call.response.header(HttpHeaders.ETag, asset.etag)
+                    if (sanitized.endsWith(".html") || sanitized.endsWith(".htm")) {
+                        call.response.header("Content-Security-Policy", HTML_CONTENT_SECURITY_POLICY)
+                    }
                     if (!cacheHeader.contains("no-store") &&
                         StaticAssetCache.matchesIfNoneMatch(call.request.headers[HttpHeaders.IfNoneMatch], asset.etag)
                     ) {
@@ -138,6 +178,7 @@ fun Application.steambansModule(
                 return@get
             }
 
+            call.response.header("Content-Security-Policy", HTML_CONTENT_SECURITY_POLICY)
             call.respondText(
                 text = ErrorPageRenderer.render(HttpStatusCode.NotFound.value),
                 contentType = ContentType.Text.Html,
@@ -151,10 +192,12 @@ private fun Route.mountProxySteamApiRoutes(
     config: BackendConfig,
     steamApiClient: SteamApiClient,
     upstreamCache: UpstreamResponseCache,
+    rateLimiter: IpRateLimiter,
 ) {
     get("/ISteamUser/GetPlayerAliases/v1/") {
         val steamId = call.request.queryParameters["steamid"]?.trim().orEmpty()
-        if (steamId.isEmpty() || steamId.length > 20 || !steamId.all { it in '0'..'9' }) {
+        if (!isValidNumericSteamId(steamId)) {
+            call.response.header(HttpHeaders.CacheControl, "no-store")
             call.respondText(
                 text = """{"error":"Invalid or missing required parameter: steamid"}""",
                 contentType = ContentType.Application.Json,
@@ -162,6 +205,8 @@ private fun Route.mountProxySteamApiRoutes(
             )
             return@get
         }
+
+        if (!call.checkRateLimit(rateLimiter)) return@get
 
         val url = "${config.steamCommunityBaseUrl}/$steamId/ajaxaliases"
         val cacheKey = "aliases:$steamId"
@@ -189,11 +234,11 @@ private fun Route.mountProxySteamApiRoutes(
                                 body = payload,
                                 contentType = ContentType.Application.Json,
                             )
-                        } catch (e: Throwable) {
+                        } catch (_: Throwable) {
                             UpstreamResult.HttpResult(
-                                status = HttpStatusCode.InternalServerError,
-                                body = "Error proxying request: ${e.message}",
-                                contentType = ContentType.Text.Plain,
+                                status = HttpStatusCode.BadGateway,
+                                body = """{"error":"Failed to parse upstream alias response"}""",
+                                contentType = ContentType.Application.Json,
                             )
                         }
                     } else {
@@ -205,6 +250,7 @@ private fun Route.mountProxySteamApiRoutes(
 
         when (result) {
             is UpstreamResult.NetworkError -> {
+                call.response.header(HttpHeaders.CacheControl, "no-store")
                 call.respondText(
                     text = """{"error": "Unable to reach Steam Community. The service may be down or experiencing issues."}""",
                     contentType = ContentType.Application.Json,
@@ -212,6 +258,10 @@ private fun Route.mountProxySteamApiRoutes(
                 )
             }
             is UpstreamResult.HttpResult -> {
+                call.response.header(
+                    HttpHeaders.CacheControl,
+                    if (result.status == HttpStatusCode.OK) "private, max-age=30" else "no-store",
+                )
                 call.respondText(
                     text = result.body,
                     contentType = result.contentType ?: ContentType.Application.Json,
@@ -225,6 +275,7 @@ private fun Route.mountProxySteamApiRoutes(
         val apiPath = call.request.path().removePrefix("/steamapi")
         val normalizedApiPath = if (apiPath.endsWith('/')) apiPath else "$apiPath/"
         if (normalizedApiPath !in allowedSteamApiPaths) {
+            call.response.header(HttpHeaders.CacheControl, "no-store")
             call.respondText(
                 text = """{"error":"Not found"}""",
                 contentType = ContentType.Application.Json,
@@ -233,25 +284,31 @@ private fun Route.mountProxySteamApiRoutes(
             return@get
         }
 
-        val sortedParams = mutableListOf<Pair<String, String>>()
+        val validatedParams = validateSteamApiQueryParams(normalizedApiPath, call.request.queryParameters)
+        if (validatedParams == null) {
+            call.response.header(HttpHeaders.CacheControl, "no-store")
+            call.respondText(
+                text = """{"error":"Invalid or missing required query parameter"}""",
+                contentType = ContentType.Application.Json,
+                status = HttpStatusCode.BadRequest,
+            )
+            return@get
+        }
+
+        if (!call.checkRateLimit(rateLimiter)) return@get
+
         val targetUrl = URLBuilder().apply {
-            takeFrom("${config.steamApiBaseUrl}$apiPath")
+            takeFrom("${config.steamApiBaseUrl}$normalizedApiPath")
             parameters.append("key", config.steamApiKey)
-            call.request.queryParameters.forEach { name, values ->
-                if (!name.equals("key", ignoreCase = true)) {
-                    values.forEach { value ->
-                        parameters.append(name, value)
-                        sortedParams.add(name to value)
-                    }
-                }
+            for ((name, value) in validatedParams) {
+                parameters.append(name, value)
             }
         }.buildString()
 
-        sortedParams.sortWith(compareBy<Pair<String, String>> { it.first }.thenBy { it.second })
         val cacheKey = buildString {
             append(normalizedApiPath)
             append('?')
-            sortedParams.forEachIndexed { idx, (k, v) ->
+            validatedParams.forEachIndexed { idx, (k, v) ->
                 if (idx > 0) append('&')
                 append(k).append('=').append(v)
             }
@@ -271,6 +328,7 @@ private fun Route.mountProxySteamApiRoutes(
 
         when (result) {
             is UpstreamResult.NetworkError -> {
+                call.response.header(HttpHeaders.CacheControl, "no-store")
                 call.respondText(
                     text = """{"error": "Unable to reach Steam API. The service may be down or experiencing issues."}""",
                     contentType = ContentType.Application.Json,
@@ -278,6 +336,10 @@ private fun Route.mountProxySteamApiRoutes(
                 )
             }
             is UpstreamResult.HttpResult -> {
+                call.response.header(
+                    HttpHeaders.CacheControl,
+                    if (result.status == HttpStatusCode.OK) "private, max-age=30" else "no-store",
+                )
                 call.respondText(
                     text = result.body,
                     contentType = result.contentType ?: ContentType.Application.Json,
@@ -285,6 +347,98 @@ private fun Route.mountProxySteamApiRoutes(
                 )
             }
         }
+    }
+}
+
+private suspend fun ApplicationCall.checkRateLimit(rateLimiter: IpRateLimiter): Boolean {
+    val clientKey = extractClientIp()
+    val decision = rateLimiter.tryAcquire(clientKey)
+    if (!decision.allowed) {
+        response.header(HttpHeaders.CacheControl, "no-store")
+        response.header(HttpHeaders.RetryAfter, decision.retryAfterSeconds.toString())
+        respondText(
+            text = """{"error":"Rate limit exceeded. Please retry shortly."}""",
+            contentType = ContentType.Application.Json,
+            status = HttpStatusCode.TooManyRequests,
+        )
+        return false
+    }
+    return true
+}
+
+/**
+ * Extracts client IP safely behind Google Cloud Run's GFE proxy: takes the rightmost entry
+ * in `X-Forwarded-For` (appended by the trusted reverse proxy and not spoofable by clients),
+ * falling back to the local socket peer address.
+ */
+private fun ApplicationCall.extractClientIp(): String {
+    val forwarded = request.headers[HttpHeaders.XForwardedFor]
+    if (!forwarded.isNullOrBlank()) {
+        val last = forwarded.substringAfterLast(',').trim()
+        if (last.isNotEmpty() && last.length <= 64) {
+            return last
+        }
+    }
+    return request.local.remoteAddress
+}
+
+private fun isValidNumericSteamId(value: String): Boolean {
+    return value.length in 1..20 && value.all { it in '0'..'9' }
+}
+
+/**
+ * Strictly allowlists, validates, and canonicalizes query parameters per Steam Web API endpoint.
+ * Strips unknown parameters so attackers cannot bypass the response cache or abuse `STEAM_API_KEY`.
+ */
+internal fun validateSteamApiQueryParams(
+    normalizedApiPath: String,
+    params: Parameters,
+): List<Pair<String, String>>? {
+    return when (normalizedApiPath) {
+        "/ISteamUser/ResolveVanityURL/v0001/" -> {
+            val vanity = params["vanityurl"]?.trim().orEmpty()
+            if (vanity.isEmpty() || vanity.length > MAX_VANITY_LENGTH || vanity.any { it <= ' ' || it.code == 127 }) {
+                return null
+            }
+            listOf("vanityurl" to vanity)
+        }
+        "/ISteamUser/GetPlayerSummaries/v0002/",
+        "/ISteamUser/GetPlayerBans/v1/",
+        -> {
+            val rawIds = params["steamids"]?.trim().orEmpty()
+            if (rawIds.isEmpty()) return null
+            val parts = rawIds.split(',').map { it.trim() }.filter { it.isNotEmpty() }
+            if (parts.isEmpty() || parts.size > MAX_BATCH_STEAM_IDS) return null
+            if (!parts.all { isValidNumericSteamId(it) }) return null
+            val canonicalIds = parts.distinct().sorted().joinToString(",")
+            listOf("steamids" to canonicalIds)
+        }
+        "/ISteamUser/GetFriendList/v0001/" -> {
+            val steamId = params["steamid"]?.trim().orEmpty()
+            if (!isValidNumericSteamId(steamId)) return null
+            val relationship = params["relationship"]?.trim()?.lowercase()?.ifEmpty { "friend" } ?: "friend"
+            if (relationship != "friend" && relationship != "all") return null
+            listOf("relationship" to relationship, "steamid" to steamId)
+        }
+        "/IPlayerService/GetOwnedGames/v1/" -> {
+            val steamId = params["steamid"]?.trim().orEmpty()
+            if (!isValidNumericSteamId(steamId)) return null
+            val result = mutableListOf<Pair<String, String>>()
+            val appFilter = params["appids_filter[0]"]?.trim()
+            if (!appFilter.isNullOrEmpty()) {
+                if (appFilter.length > 10 || !appFilter.all { it in '0'..'9' }) return null
+                result.add("appids_filter[0]" to appFilter)
+            }
+            val includeFree = params["include_played_free_games"]?.trim()
+            if (!includeFree.isNullOrEmpty()) {
+                if (includeFree != "0" && includeFree != "1") return null
+                result.add("include_played_free_games" to includeFree)
+            }
+            result.add("steamid" to steamId)
+            result.sortBy { it.first }
+            result
+        }
+        else -> null
     }
 }
 
@@ -345,6 +499,7 @@ private suspend fun ApplicationCall.serveIndexHtml(
     staticCache: StaticAssetCache,
     cacheControl: String,
 ) {
+    response.header("Content-Security-Policy", HTML_CONTENT_SECURITY_POLICY)
     val asset = staticCache.getOrLoad(joinPath(staticDir, "index.html"))
     if (asset == null) {
         respondText(
@@ -374,7 +529,12 @@ internal fun isSpaRoute(rawPath: String): Boolean {
 
 private fun sanitizeRelativePath(rawPath: String): String? {
     val trimmed = rawPath.removePrefix("/")
-    if (trimmed.contains("..") || trimmed.contains('\\') || trimmed.contains('\u0000')) {
+    if (trimmed.isEmpty()) return ""
+    if (trimmed.contains('\\') || trimmed.contains('%') || trimmed.any { it < ' ' || it.code == 127 }) {
+        return null
+    }
+    val segments = trimmed.split('/')
+    if (segments.any { it.isEmpty() || it == "." || it == ".." }) {
         return null
     }
     return trimmed

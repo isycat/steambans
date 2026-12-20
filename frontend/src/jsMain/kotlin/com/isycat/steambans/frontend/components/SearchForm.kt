@@ -61,6 +61,7 @@ private const val ALIAS_FETCH_BATCH_DELAY_MS = 150L
 fun SearchForm(
     initialSteamId: String?,
     initialPath: String? = null,
+    navigateRequest: Pair<Int, String>? = null,
     status: StatusMessage,
     responsive: M3ResponsiveState,
     onStatusChange: (StatusMessage) -> Unit,
@@ -328,6 +329,12 @@ fun SearchForm(
         } else if (initialSteamId != null) {
             doCheck(initialSteamId)
         }
+    }
+
+    LaunchedEffect(navigateRequest) {
+        val target = navigateRequest?.second ?: return@LaunchedEffect
+        input = target
+        doCheck(target, cancelExisting = true)
     }
 
     DisposableEffect(Unit) {

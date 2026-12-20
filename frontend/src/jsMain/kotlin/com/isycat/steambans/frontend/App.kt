@@ -49,6 +49,7 @@ fun App() {
     var friendsEmptyMessage by remember { mutableStateOf<String?>(null) }
     var isLoading by remember { mutableStateOf(initialDeepLink != null) }
     var toastMessage by remember { mutableStateOf<String?>(null) }
+    var navigateRequest by remember { mutableStateOf<Pair<Int, String>?>(null) }
     val responsive = rememberM3ResponsiveState()
 
     LaunchedEffect(theme) {
@@ -80,6 +81,7 @@ fun App() {
             SearchForm(
                 initialSteamId = initialDeepLink,
                 initialPath = initialDeepLinkPath,
+                navigateRequest = navigateRequest,
                 status = status,
                 responsive = responsive,
                 onStatusChange = { status = it },
@@ -115,6 +117,10 @@ fun App() {
                     isLoading = isLoading,
                     responsive = responsive,
                     onToast = { toastMessage = it },
+                    onSelectFriend = { steamId64 ->
+                        navigateRequest = ((navigateRequest?.first ?: 0) + 1) to steamId64
+                        window.scrollTo(0.0, 0.0)
+                    },
                 )
             }
         }
