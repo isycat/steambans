@@ -49,6 +49,9 @@ object SteamCache {
     private const val CACHE_TTL_MS = 24.0 * 60.0 * 60.0 * 1000.0
     private const val MAX_CACHE_ENTRIES = 5000
 
+    private var friendIndexCache: LinkedHashMap<String, Double>? = null
+    private var friendsListIndexCache: LinkedHashMap<String, Double>? = null
+
     init {
         checkCacheVersion()
     }
@@ -66,87 +69,175 @@ object SteamCache {
         }
     }
 
-    private fun readIndex(key: String): List<CacheIndexEntry> {
-        return try {
-            val raw = localStorage.getItem(key) ?: return emptyList()
-            SteamJson.decodeFromString<List<CacheIndexEntry>>(raw)
+    private fun readIndexFromStorage(key: String): LinkedHashMap<String, Double> {
+        val map = LinkedHashMap<String, Double>()
+        try {
+            val raw = localStorage.getItem(key) ?: return map
+            val entries = SteamJson.decodeFromString<List<CacheIndexEntry>>(raw)
+            for (entry in entries.sortedBy { it.timestamp }) {
+                map[entry.id] = entry.timestamp
+            }
         } catch (_: Throwable) {
-            emptyList()
+            // Ignore corrupt index
         }
+        return map
     }
 
-    private fun writeIndex(key: String, entries: List<CacheIndexEntry>) {
+    private fun getFriendIndex(): LinkedHashMap<String, Double> {
+        return friendIndexCache ?: readIndexFromStorage(CACHE_INDEX_KEY).also { friendIndexCache = it }
+    }
+
+    private fun getFriendsListIndex(): LinkedHashMap<String, Double> {
+        return friendsListIndexCache
+            ?: readIndexFromStorage(CACHE_FRIENDSLIST_INDEX_KEY).also { friendsListIndexCache = it }
+    }
+
+    private fun flushIndex(key: String, index: LinkedHashMap<String, Double>) {
         try {
-            localStorage.setItem(key, SteamJson.encodeToString(entries))
+            val serialized = index.entries.map { CacheIndexEntry(it.key, it.value) }
+            localStorage.setItem(key, SteamJson.encodeToString(serialized))
         } catch (_: Throwable) {
             // Ignore quota errors
         }
     }
 
-    private fun addToIndex(indexKey: String, steamId: String, timestamp: Double) {
-        val filtered = readIndex(indexKey).filter { it.id != steamId } + CacheIndexEntry(steamId, timestamp)
-        writeIndex(indexKey, filtered)
-    }
-
-    private fun removeFromIndex(indexKey: String, steamId: String) {
-        val filtered = readIndex(indexKey).filter { it.id != steamId }
-        writeIndex(indexKey, filtered)
-    }
-
-    private fun evictOldest(indexKey: String, keyPrefix: String, count: Int) {
-        try {
-            val sorted = readIndex(indexKey).sortedBy { it.timestamp }
-            val removeCount = min(count, sorted.size)
-            for (i in 0 until removeCount) {
-                localStorage.removeItem(keyPrefix + sorted[i].id)
+    private fun evictOldest(index: LinkedHashMap<String, Double>, keyPrefix: String, count: Int) {
+        val removeCount = min(count, index.size)
+        if (removeCount <= 0) return
+        val iter = index.entries.iterator()
+        var removed = 0
+        while (iter.hasNext() && removed < removeCount) {
+            val entry = iter.next()
+            try {
+                localStorage.removeItem(keyPrefix + entry.key)
+            } catch (_: Throwable) {
+                // Ignore
             }
-            writeIndex(indexKey, sorted.drop(removeCount))
+            iter.remove()
+            removed++
+        }
+    }
+
+    private fun writeItemWithQuotaRecovery(
+        storageKey: String,
+        payload: String,
+        index: LinkedHashMap<String, Double>,
+        indexKey: String,
+        keyPrefix: String,
+    ): Boolean {
+        return try {
+            localStorage.setItem(storageKey, payload)
+            true
         } catch (_: Throwable) {
-            // Ignore
+            // Quota likely exceeded — evict oldest 10% and retry once
+            val toEvict = max(1, floor(max(10, index.size) * 0.1).toInt())
+            evictOldest(index, keyPrefix, toEvict)
+            flushIndex(indexKey, index)
+            try {
+                localStorage.setItem(storageKey, payload)
+                true
+            } catch (_: Throwable) {
+                false
+            }
         }
     }
 
     fun setFriend(steamId64: String, friendData: FriendData) {
+        setFriends(mapOf(steamId64 to friendData))
+    }
+
+    /**
+     * Batch-writes multiple friends into localStorage while updating and flushing the LRU index once.
+     */
+    fun setFriends(entries: Map<String, FriendData>) {
+        if (entries.isEmpty()) return
         try {
             val now = Date.now()
-            val index = readIndex(CACHE_INDEX_KEY)
-            if (index.size >= MAX_CACHE_ENTRIES) {
-                val toEvict = max(1, floor(MAX_CACHE_ENTRIES * 0.1).toInt())
-                evictOldest(CACHE_INDEX_KEY, CACHE_KEY_PREFIX, toEvict)
+            val index = getFriendIndex()
+            val projectedSize = index.size + entries.size
+            if (projectedSize > MAX_CACHE_ENTRIES) {
+                val minEvict = max(1, floor(MAX_CACHE_ENTRIES * 0.1).toInt())
+                val overflow = projectedSize - MAX_CACHE_ENTRIES
+                evictOldest(index, CACHE_KEY_PREFIX, max(minEvict, overflow))
             }
-            val entry = FriendCacheEntry(timestamp = now, data = friendData)
-            localStorage.setItem(CACHE_KEY_PREFIX + steamId64, SteamJson.encodeToString(entry))
-            addToIndex(CACHE_INDEX_KEY, steamId64, now)
+
+            var anyWritten = false
+            for ((steamId64, friendData) in entries) {
+                val entry = FriendCacheEntry(timestamp = now, data = friendData)
+                val payload = SteamJson.encodeToString(entry)
+                val stored = writeItemWithQuotaRecovery(
+                    storageKey = CACHE_KEY_PREFIX + steamId64,
+                    payload = payload,
+                    index = index,
+                    indexKey = CACHE_INDEX_KEY,
+                    keyPrefix = CACHE_KEY_PREFIX,
+                )
+                if (stored) {
+                    index.remove(steamId64)
+                    index[steamId64] = now
+                    anyWritten = true
+                }
+            }
+            if (anyWritten) {
+                flushIndex(CACHE_INDEX_KEY, index)
+            }
         } catch (_: Throwable) {
             // Ignore storage errors
         }
     }
 
     fun getFriend(steamId64: String): FriendData? {
-        return try {
-            val raw = localStorage.getItem(CACHE_KEY_PREFIX + steamId64) ?: return null
-            val entry = SteamJson.decodeFromString<FriendCacheEntry>(raw)
-            if (Date.now() - entry.timestamp > CACHE_TTL_MS) {
-                localStorage.removeItem(CACHE_KEY_PREFIX + steamId64)
-                removeFromIndex(CACHE_INDEX_KEY, steamId64)
-                return null
+        val now = Date.now()
+        val result = readFriendUnflushed(steamId64, now)
+        if (result.expired) {
+            val index = getFriendIndex()
+            if (index.remove(steamId64) != null) {
+                flushIndex(CACHE_INDEX_KEY, index)
             }
-            entry.data
+        }
+        return result.data
+    }
+
+    private data class FriendReadResult(
+        val data: FriendData?,
+        val expired: Boolean = false,
+    )
+
+    private fun readFriendUnflushed(steamId64: String, now: Double): FriendReadResult {
+        return try {
+            val raw = localStorage.getItem(CACHE_KEY_PREFIX + steamId64) ?: return FriendReadResult(null)
+            val entry = SteamJson.decodeFromString<FriendCacheEntry>(raw)
+            if (now - entry.timestamp > CACHE_TTL_MS) {
+                localStorage.removeItem(CACHE_KEY_PREFIX + steamId64)
+                return FriendReadResult(null, expired = true)
+            }
+            FriendReadResult(entry.data)
         } catch (_: Throwable) {
-            null
+            FriendReadResult(null)
         }
     }
 
     fun getFriends(steamIds: List<String>): CachedFriendsLookup {
         val cached = linkedMapOf<String, FriendData>()
         val missing = mutableListOf<String>()
+        val now = Date.now()
+        var indexDirty = false
+
         for (id in steamIds) {
-            val data = getFriend(id)
-            if (data != null) {
-                cached[id] = data
+            val result = readFriendUnflushed(id, now)
+            if (result.data != null) {
+                cached[id] = result.data
             } else {
                 missing.add(id)
+                if (result.expired) {
+                    if (getFriendIndex().remove(id) != null) {
+                        indexDirty = true
+                    }
+                }
             }
+        }
+        if (indexDirty) {
+            flushIndex(CACHE_INDEX_KEY, getFriendIndex())
         }
         return CachedFriendsLookup(cached = cached, missing = missing)
     }
@@ -154,14 +245,25 @@ object SteamCache {
     fun setFriendsList(steamId64: String, friends: List<Friend>) {
         try {
             val now = Date.now()
-            val index = readIndex(CACHE_FRIENDSLIST_INDEX_KEY)
-            if (index.size >= MAX_CACHE_ENTRIES) {
+            val index = getFriendsListIndex()
+            if (index.size >= MAX_CACHE_ENTRIES && !index.containsKey(steamId64)) {
                 val toEvict = max(1, floor(MAX_CACHE_ENTRIES * 0.1).toInt())
-                evictOldest(CACHE_FRIENDSLIST_INDEX_KEY, CACHE_FRIENDSLIST_KEY_PREFIX, toEvict)
+                evictOldest(index, CACHE_FRIENDSLIST_KEY_PREFIX, toEvict)
             }
             val entry = FriendsListCacheEntry(timestamp = now, data = friends)
-            localStorage.setItem(CACHE_FRIENDSLIST_KEY_PREFIX + steamId64, SteamJson.encodeToString(entry))
-            addToIndex(CACHE_FRIENDSLIST_INDEX_KEY, steamId64, now)
+            val payload = SteamJson.encodeToString(entry)
+            val stored = writeItemWithQuotaRecovery(
+                storageKey = CACHE_FRIENDSLIST_KEY_PREFIX + steamId64,
+                payload = payload,
+                index = index,
+                indexKey = CACHE_FRIENDSLIST_INDEX_KEY,
+                keyPrefix = CACHE_FRIENDSLIST_KEY_PREFIX,
+            )
+            if (stored) {
+                index.remove(steamId64)
+                index[steamId64] = now
+                flushIndex(CACHE_FRIENDSLIST_INDEX_KEY, index)
+            }
         } catch (_: Throwable) {
             // Ignore storage errors
         }
@@ -173,7 +275,10 @@ object SteamCache {
             val entry = SteamJson.decodeFromString<FriendsListCacheEntry>(raw)
             if (Date.now() - entry.timestamp > CACHE_TTL_MS) {
                 localStorage.removeItem(CACHE_FRIENDSLIST_KEY_PREFIX + steamId64)
-                removeFromIndex(CACHE_FRIENDSLIST_INDEX_KEY, steamId64)
+                val index = getFriendsListIndex()
+                if (index.remove(steamId64) != null) {
+                    flushIndex(CACHE_FRIENDSLIST_INDEX_KEY, index)
+                }
                 return null
             }
             entry.data
@@ -184,19 +289,23 @@ object SteamCache {
 
     fun clearCache(): Int {
         return try {
-            val friendIndex = readIndex(CACHE_INDEX_KEY)
-            for (entry in friendIndex) {
-                localStorage.removeItem(CACHE_KEY_PREFIX + entry.id)
+            val friendIndex = getFriendIndex()
+            val friendCount = friendIndex.size
+            for (id in friendIndex.keys) {
+                localStorage.removeItem(CACHE_KEY_PREFIX + id)
             }
+            friendIndex.clear()
             localStorage.removeItem(CACHE_INDEX_KEY)
 
-            val listIndex = readIndex(CACHE_FRIENDSLIST_INDEX_KEY)
-            for (entry in listIndex) {
-                localStorage.removeItem(CACHE_FRIENDSLIST_KEY_PREFIX + entry.id)
+            val listIndex = getFriendsListIndex()
+            val listCount = listIndex.size
+            for (id in listIndex.keys) {
+                localStorage.removeItem(CACHE_FRIENDSLIST_KEY_PREFIX + id)
             }
+            listIndex.clear()
             localStorage.removeItem(CACHE_FRIENDSLIST_INDEX_KEY)
 
-            friendIndex.size + listIndex.size
+            friendCount + listCount
         } catch (_: Throwable) {
             0
         }

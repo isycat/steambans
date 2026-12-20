@@ -21,6 +21,7 @@ import com.isycat.steambans.shared.model.SteamInputType
 import com.isycat.steambans.shared.model.SteamPlayer
 import kotlinx.browser.document
 import kotlinx.browser.window
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -70,17 +71,27 @@ fun SearchForm(
     var input by remember { mutableStateOf(initialSteamId ?: "") }
     var isFocused by remember { mutableStateOf(false) }
     var isChecking by remember { mutableStateOf(false) }
+    var searchJob by remember { mutableStateOf<Job?>(null) }
     var aliasFetchJob by remember { mutableStateOf<Job?>(null) }
     val scope = rememberCoroutineScope()
 
-    fun doCheck(overrideValue: String? = null, preservePathSemantics: Boolean = false) {
+    fun doCheck(
+        overrideValue: String? = null,
+        preservePathSemantics: Boolean = false,
+        cancelExisting: Boolean = false,
+    ) {
         val valueToCheck = overrideValue ?: input
-        if (isChecking || valueToCheck.isBlank()) return
+        if (valueToCheck.isBlank()) return
+        if (isChecking && !cancelExisting) return
 
+        if (cancelExisting) {
+            searchJob?.cancel()
+        }
         aliasFetchJob?.cancel()
         aliasFetchJob = null
 
-        scope.launch {
+        var launchedJob: Job? = null
+        launchedJob = scope.launch {
             try {
                 isChecking = true
                 onLoadingStart()
@@ -145,6 +156,17 @@ fun SearchForm(
                 val cs2Playtime = wave1.cs2Playtime
                 val normalizedRecentNames = SmurfMatcher.normalizeRecentNames(wave1.recentNames, player.personaname)
 
+                // Cache the root profile so navigating to a connected friend reuses it immediately
+                SteamCache.setFriend(
+                    steamId64,
+                    FriendData(
+                        player = player,
+                        bans = bans,
+                        recentNames = normalizedRecentNames,
+                        aliasesLoaded = true,
+                    ),
+                )
+
                 val friendsWarning = wave1.friendsWarning
                 val friendsList: List<Friend> = wave1.friendsList
 
@@ -185,6 +207,7 @@ fun SearchForm(
 
                         val playerMap = players.associateBy { it.steamid }
                         val bansMap = bansList.associateBy { it.steamId }
+                        val toCache = linkedMapOf<String, FriendData>()
 
                         for (id in lookup.missing) {
                             val rawPlayer = playerMap[id]
@@ -200,8 +223,9 @@ fun SearchForm(
                             val friendBans = bansMap[id] ?: BanInfo(steamId = id)
                             val data = FriendData(player = friendPlayer, bans = friendBans)
                             friendsData.add(data)
-                            SteamCache.setFriend(id, data)
+                            toCache[id] = data
                         }
+                        SteamCache.setFriends(toCache)
                     }
 
                     val vacCount = friendsData.count { it.bans.vacBanned }
@@ -226,6 +250,7 @@ fun SearchForm(
                     if (friendsNeedingAliases.isNotEmpty()) {
                         val mutableById = friendsData.associateBy { it.player.steamid }.toMutableMap()
                         val orderedIds = friendsData.map { it.player.steamid }
+                        val preparedProfile = SmurfMatcher.prepareProfile(summary)
                         aliasFetchJob = scope.launch {
                             val chunks = friendsNeedingAliases.chunked(ALIAS_FETCH_BATCH_SIZE)
                             for ((batchIdx, batch) in chunks.withIndex()) {
@@ -238,7 +263,8 @@ fun SearchForm(
                                 }
 
                                 var hitRateLimit = false
-                                var anyUpdated = false
+                                var anySmurfMatchChanged = false
+                                val batchCacheUpdates = linkedMapOf<String, FriendData>()
                                 for ((friend, res) in results) {
                                     if (res.rateLimited) {
                                         hitRateLimit = true
@@ -254,14 +280,19 @@ fun SearchForm(
                                             aliasesLoaded = true,
                                         )
                                         mutableById[friend.player.steamid] = updated
-                                        SteamCache.setFriend(friend.player.steamid, updated)
+                                        batchCacheUpdates[friend.player.steamid] = updated
                                         if (normalized.isNotEmpty()) {
-                                            anyUpdated = true
+                                            val oldMatch = SmurfMatcher.getSmurfMatch(friend, preparedProfile)
+                                            val newMatch = SmurfMatcher.getSmurfMatch(updated, preparedProfile)
+                                            if (newMatch != oldMatch) {
+                                                anySmurfMatchChanged = true
+                                            }
                                         }
                                     }
                                 }
+                                SteamCache.setFriends(batchCacheUpdates)
 
-                                if (anyUpdated) {
+                                if (anySmurfMatchChanged) {
                                     onFriendsLoad(orderedIds.mapNotNull { mutableById[it] }, null)
                                 }
                                 if (hitRateLimit) {
@@ -277,13 +308,18 @@ fun SearchForm(
                     onFriendsLoad(emptyList(), friendsWarning)
                     onStatusChange(StatusMessage("", StatusKind.INFO))
                 }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (err: Throwable) {
                 onFriendsLoad(emptyList(), null)
                 onStatusChange(StatusMessage(err.message ?: "Unexpected error", StatusKind.ERROR))
             } finally {
-                isChecking = false
+                if (searchJob == launchedJob) {
+                    isChecking = false
+                }
             }
         }
+        searchJob = launchedJob
     }
 
     LaunchedEffect(Unit) {
@@ -300,10 +336,13 @@ fun SearchForm(
             val steamId = SteamInputParser.extractSteamIdFromPath(currentPath)
             if (steamId != null) {
                 input = steamId
-                doCheck(currentPath, preservePathSemantics = true)
+                doCheck(currentPath, preservePathSemantics = true, cancelExisting = true)
             } else {
+                searchJob?.cancel()
+                searchJob = null
                 aliasFetchJob?.cancel()
                 aliasFetchJob = null
+                isChecking = false
                 input = ""
                 onStatusChange(StatusMessage("", StatusKind.INFO))
                 onProfileLoad(null)
@@ -312,6 +351,7 @@ fun SearchForm(
         }
         window.addEventListener("popstate", listener)
         onDispose {
+            searchJob?.cancel()
             aliasFetchJob?.cancel()
             window.removeEventListener("popstate", listener)
         }

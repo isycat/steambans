@@ -17,25 +17,18 @@ import com.isycat.steambans.shared.model.FriendData
 import com.isycat.steambans.shared.model.ProfileSummary
 import kotlinx.browser.window
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
 import org.jetbrains.compose.web.attributes.ButtonType
 import org.jetbrains.compose.web.attributes.type
-import org.jetbrains.compose.web.dom.Article
 import org.jetbrains.compose.web.dom.Button
 import org.jetbrains.compose.web.dom.Div
 import org.jetbrains.compose.web.dom.H2
 import org.jetbrains.compose.web.dom.P
-import org.jetbrains.compose.web.dom.Progress
 import org.jetbrains.compose.web.dom.Span
 import org.jetbrains.compose.web.dom.Text
-import kotlin.math.max
 
-private fun calculateScaledDelay(count: Int): Long {
-    if (count <= 0) return 0L
-    if (count <= 30) return 200L
-    return max(50L, 10000L / count)
-}
+private const val FOF_FETCH_CONCURRENCY = 3
 
 @Composable
 fun NetworkPage(responsive: M3ResponsiveState) {
@@ -65,12 +58,20 @@ fun NetworkPage(responsive: M3ResponsiveState) {
                 val friendsDeferred = async { SteamApiClient.getFriendsList(steamId) }
                 val tuple = if (cachedProfile != null) {
                     val g = async { SteamApiClient.getCs2Playtime(steamId) }
-                    val a = async { SteamApiClient.getRecentNames(steamId) }
+                    val a = if (cachedProfile.aliasesLoaded) null else async { SteamApiClient.getRecentNames(steamId) }
+                    val loadedAliases = a?.await() ?: cachedProfile.recentNames
+                    if (!cachedProfile.aliasesLoaded) {
+                        val normalized = SmurfMatcher.normalizeRecentNames(loadedAliases, cachedProfile.player.personaname)
+                        SteamCache.setFriend(
+                            steamId,
+                            cachedProfile.copy(recentNames = normalized, aliasesLoaded = true),
+                        )
+                    }
                     NetworkProfileTuple(
                         cachedProfile.player,
                         cachedProfile.bans,
                         g.await(),
-                        a.await(),
+                        loadedAliases,
                         friendsDeferred.await(),
                     )
                 } else {
@@ -80,12 +81,17 @@ fun NetworkPage(responsive: M3ResponsiveState) {
                     val a = async { SteamApiClient.getRecentNames(steamId) }
                     val loadedPlayer = p.await()
                     val loadedBans = b.await()
-                    SteamCache.setFriend(steamId, FriendData(loadedPlayer, loadedBans))
+                    val loadedAliases = a.await()
+                    val normalized = SmurfMatcher.normalizeRecentNames(loadedAliases, loadedPlayer.personaname)
+                    SteamCache.setFriend(
+                        steamId,
+                        FriendData(loadedPlayer, loadedBans, recentNames = normalized, aliasesLoaded = true),
+                    )
                     NetworkProfileTuple(
                         loadedPlayer,
                         loadedBans,
                         g.await(),
-                        a.await(),
+                        loadedAliases,
                         friendsDeferred.await(),
                     )
                 }
@@ -117,75 +123,85 @@ fun NetworkPage(responsive: M3ResponsiveState) {
             val lookup = SteamCache.getFriends(friendIds)
             loadingStatus = "Loading friends (${lookup.cached.size}/${friendIds.size} from cache)..."
 
-            val friendsData = mutableListOf<FriendData>()
-            val friendDelay = calculateScaledDelay(friendIds.size)
-
-            for (data in lookup.cached.values) {
-                friendsData.add(data)
+            val friendsData = lookup.cached.values.toMutableList()
+            if (friendsData.isNotEmpty()) {
                 friends = friendsData.toList()
-                loadingStatus = "Loading friends (${friendsData.size}/${friendIds.size})..."
-                delay(friendDelay)
             }
 
             if (lookup.missing.isNotEmpty()) {
-                loadingStatus = "Loading ${lookup.missing.size} friends..."
+                loadingStatus = "Fetching ${lookup.missing.size} friends..."
                 val (friendPlayers, friendBans) = coroutineScope {
                     val ps = async { SteamApiClient.getPlayersBatch(lookup.missing) }
                     val bs = async { SteamApiClient.getBansBatch(lookup.missing) }
                     ps.await() to bs.await()
                 }
                 val bansMap = friendBans.associateBy { it.steamId }
+                val toCache = linkedMapOf<String, FriendData>()
                 for (fp in friendPlayers) {
                     val fData = FriendData(
                         player = fp,
                         bans = bansMap[fp.steamid] ?: BanInfo(steamId = fp.steamid),
                     )
                     friendsData.add(fData)
-                    SteamCache.setFriend(fp.steamid, fData)
-                    friends = friendsData.toList()
-                    loadingStatus = "Loading friends (${friendsData.size}/${friendIds.size})..."
-                    delay(friendDelay)
+                    toCache[fp.steamid] = fData
                 }
+                SteamCache.setFriends(toCache)
+                friends = friendsData.toList()
             }
 
-            loadingStatus = "All friends loaded, preparing to load friend networks..."
-            delay(500L)
-            loadingStatus = "Loading friends of friends..."
+            loadingStatus = "Loading friends of friends (0/${friendIds.size})..."
 
             val fofMap = mutableMapOf<String, List<FriendData>>()
-            friendIds.forEachIndexed { idx, friendId ->
-                loadingStatus = "Loading friend's network ${idx + 1}/${friendIds.size}..."
-                try {
-                    val fofList = SteamApiClient.getFriendsList(friendId)
-                    val fofIds = fofList.map { it.steamid }
-                    counts[friendId] = fofIds.size
-                    if (fofIds.isNotEmpty()) {
-                        val fofLookup = SteamCache.getFriends(fofIds)
-                        val fofData = fofLookup.cached.values.toMutableList()
-                        if (fofLookup.missing.isNotEmpty()) {
-                            val (fofPlayers, fofBans) = coroutineScope {
-                                val ps = async { SteamApiClient.getPlayersBatch(fofLookup.missing) }
-                                val bs = async { SteamApiClient.getBansBatch(fofLookup.missing) }
-                                ps.await() to bs.await()
-                            }
-                            val fofBansMap = fofBans.associateBy { it.steamId }
-                            for (fp in fofPlayers) {
-                                val data = FriendData(
-                                    player = fp,
-                                    bans = fofBansMap[fp.steamid] ?: BanInfo(steamId = fp.steamid),
-                                )
-                                fofData.add(data)
-                                SteamCache.setFriend(fp.steamid, data)
+            var completedCount = 0
+            var nextFriendIdx = 0
+            val workerCount = minOf(FOF_FETCH_CONCURRENCY, friendIds.size)
+
+            coroutineScope {
+                List(workerCount) {
+                    async {
+                        while (true) {
+                            val idx = nextFriendIdx
+                            if (idx >= friendIds.size) break
+                            nextFriendIdx = idx + 1
+                            val friendId = friendIds[idx]
+                            try {
+                                val fofList = SteamApiClient.getFriendsList(friendId)
+                                val fofIds = fofList.map { it.steamid }
+                                counts[friendId] = fofIds.size
+                                if (fofIds.isNotEmpty()) {
+                                    val fofLookup = SteamCache.getFriends(fofIds)
+                                    val fofData = fofLookup.cached.values.toMutableList()
+                                    if (fofLookup.missing.isNotEmpty()) {
+                                        val (fofPlayers, fofBans) = coroutineScope {
+                                            val ps = async { SteamApiClient.getPlayersBatch(fofLookup.missing) }
+                                            val bs = async { SteamApiClient.getBansBatch(fofLookup.missing) }
+                                            ps.await() to bs.await()
+                                        }
+                                        val fofBansMap = fofBans.associateBy { it.steamId }
+                                        val fofToCache = linkedMapOf<String, FriendData>()
+                                        for (fp in fofPlayers) {
+                                            val data = FriendData(
+                                                player = fp,
+                                                bans = fofBansMap[fp.steamid] ?: BanInfo(steamId = fp.steamid),
+                                            )
+                                            fofData.add(data)
+                                            fofToCache[fp.steamid] = data
+                                        }
+                                        SteamCache.setFriends(fofToCache)
+                                    }
+                                    fofMap[friendId] = fofData
+                                    friendsOfFriends = fofMap.toMap()
+                                    friendCounts = counts.toMap()
+                                }
+                            } catch (_: Throwable) {
+                                // Private profile or error — skip
+                            } finally {
+                                completedCount++
+                                loadingStatus = "Loading friends of friends ($completedCount/${friendIds.size})..."
                             }
                         }
-                        fofMap[friendId] = fofData
-                        friendsOfFriends = fofMap.toMap()
-                        friendCounts = counts.toMap()
-                        delay(25L)
                     }
-                } catch (_: Throwable) {
-                    // Private profile or error — skip
-                }
+                }.awaitAll()
             }
 
             loadingStatus = "Network loaded!"

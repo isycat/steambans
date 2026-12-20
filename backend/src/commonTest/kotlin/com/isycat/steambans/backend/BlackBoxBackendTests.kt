@@ -4,12 +4,16 @@ import com.isycat.steambans.shared.mock.FakeSteamApiData
 import com.isycat.steambans.shared.model.AliasesResponse
 import com.isycat.steambans.shared.model.SteamJson
 import io.ktor.client.request.get
+import io.ktor.client.request.header
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.cio.CIO
 import io.ktor.server.engine.embeddedServer
 import io.ktor.util.date.getTimeMillis
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -43,6 +47,8 @@ class BlackBoxBackendTests {
         writeFileBytes(joinPath(dir, "index.html"), indexHtml.encodeToByteArray())
         writeFileBytes(joinPath(dir, "favicon.svg"), "<svg xmlns=\"http://www.w3.org/2000/svg\"/>".encodeToByteArray())
         writeFileBytes(joinPath(dir, "favicon.ico"), byteArrayOf(0, 0, 1, 0))
+        writeFileBytes(joinPath(dir, "material3.css"), "body { color: #fff; }".encodeToByteArray())
+        makeDirs(joinPath(dir, "fonts"))
         return dir
     }
 
@@ -220,5 +226,59 @@ class BlackBoxBackendTests {
         assertEquals(HttpStatusCode.OK, vanityRes.status)
         assertTrue(vanityRes.bodyAsText().contains(FakeSteamApiData.TEST_STEAM_ID))
         assertEquals(0, fakeSteam.recordedRequests.size, "Mock mode should not hit upstream Steam API")
+    }
+
+    @Test
+    fun cachesUpstreamResponsesAndCoalescesConcurrentRequests() = withBlackBoxServers { baseUrl, fakeSteam, client ->
+        // 1. Subsequent identical requests hit the in-memory LRU cache without touching upstream
+        val url = "$baseUrl/steamapi/ISteamUser/ResolveVanityURL/v0001/?vanityurl=gabelogannewell"
+        val first = client.get(url)
+        assertEquals(HttpStatusCode.OK, first.status)
+        assertEquals(1, fakeSteam.recordedRequests.size)
+
+        val second = client.get(url)
+        assertEquals(HttpStatusCode.OK, second.status)
+        assertEquals(first.bodyAsText(), second.bodyAsText())
+        assertEquals(1, fakeSteam.recordedRequests.size, "Expected cached response without extra upstream call")
+
+        // 2. Concurrent identical requests coalesce into a single upstream call (singleflight)
+        fakeSteam.reset()
+        fakeSteam.artificialDelayMs = 80L
+        val summaryUrl = "$baseUrl/steamapi/ISteamUser/GetPlayerSummaries/v0002/?steamids=${FakeSteamApiData.TEST_STEAM_ID}"
+        val concurrentResponses = coroutineScope {
+            List(6) {
+                async { client.get(summaryUrl) }
+            }.awaitAll()
+        }
+        assertTrue(concurrentResponses.all { it.status == HttpStatusCode.OK })
+        assertEquals(1, fakeSteam.recordedRequests.size, "Expected singleflight to coalesce 6 concurrent requests into 1")
+    }
+
+    @Test
+    fun validatesProxyEndpointsAndAliasSteamIdAndServesEtag304() = withBlackBoxServers { baseUrl, fakeSteam, client ->
+        // 1. Disallowed arbitrary Steam API endpoint must be rejected without forwarding API key
+        val disallowed = client.get("$baseUrl/steamapi/ISteamUser/ArbitrarySecretEndpoint/v1/?foo=bar")
+        assertEquals(HttpStatusCode.NotFound, disallowed.status)
+        assertEquals(0, fakeSteam.recordedRequests.size)
+
+        // 2. Invalid/path-traversal steamid on GetPlayerAliases must return 400 without hitting upstream
+        val traversal = client.get("$baseUrl/steamapi/ISteamUser/GetPlayerAliases/v1/?steamid=../../etc/passwd")
+        assertEquals(HttpStatusCode.BadRequest, traversal.status)
+        assertEquals(0, fakeSteam.recordedRequests.size)
+
+        // 3. Static asset returns strong ETag and honors If-None-Match -> 304 Not Modified
+        val cssRes = client.get("$baseUrl/material3.css")
+        assertEquals(HttpStatusCode.OK, cssRes.status)
+        val etag = cssRes.headers[HttpHeaders.ETag]
+        assertTrue(!etag.isNullOrBlank(), "Expected ETag header on static asset")
+
+        val revalidated = client.get("$baseUrl/material3.css") {
+            header(HttpHeaders.IfNoneMatch, etag!!)
+        }
+        assertEquals(HttpStatusCode.NotModified, revalidated.status)
+
+        // 4. Requesting a static directory with a dotted path (non-SPA) safely returns 404 (never crashes)
+        val dirRes = client.get("$baseUrl/fonts/nonexistent.woff2")
+        assertEquals(HttpStatusCode.NotFound, dirRes.status)
     }
 }

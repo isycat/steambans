@@ -42,9 +42,10 @@ fun ProfileSection(
     var isRecentNamesOpen by remember { mutableStateOf(false) }
     var recentNamesElement by remember { mutableStateOf<HTMLElement?>(null) }
 
-    val smurfMatch = remember(friends, summary) {
-        if (summary == null) null else SmurfMatcher.getStrongestSmurfMatch(friends, summary)
+    val friendsAnalysis = remember(friends, summary) {
+        if (summary == null) null else SmurfMatcher.analyzeFriends(friends, summary)
     }
+    val smurfMatch = friendsAnalysis?.strongestMatch
 
     DisposableEffect(recentNamesElement) {
         val listener: (Event) -> Unit = { event ->
@@ -216,6 +217,7 @@ fun ProfileSection(
             FriendsList(
                 friends = friends,
                 mainProfile = summary,
+                analysis = friendsAnalysis,
                 emptyMessage = friendsEmptyMessage,
             )
         }

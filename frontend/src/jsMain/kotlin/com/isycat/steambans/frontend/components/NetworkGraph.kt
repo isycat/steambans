@@ -23,6 +23,7 @@ import org.jetbrains.compose.web.dom.P
 import org.jetbrains.compose.web.dom.Span
 import org.jetbrains.compose.web.dom.Text
 import org.jetbrains.compose.web.svg.Svg
+import org.w3c.dom.HTMLElement
 import org.w3c.dom.events.Event
 import org.w3c.dom.svg.SVGElement
 import kotlin.math.PI
@@ -42,6 +43,7 @@ private data class TooltipState(
 private class GraphRuntimeState {
     var simulation: dynamic = null
     var rootGroup: dynamic = null
+    var tooltipElement: HTMLElement? = null
     val nodesById: MutableMap<String, dynamic> = mutableMapOf()
 }
 
@@ -78,12 +80,17 @@ fun NetworkGraph(
     }
 
     DisposableEffect(Unit) {
+        var resizeTimerId: Int? = null
         val resizeListener: (Event) -> Unit = {
-            width = window.innerWidth
-            height = window.innerHeight
+            resizeTimerId?.let { window.clearTimeout(it) }
+            resizeTimerId = window.setTimeout({
+                width = window.innerWidth
+                height = window.innerHeight
+            }, 120)
         }
         window.addEventListener("resize", resizeListener)
         onDispose {
+            resizeTimerId?.let { window.clearTimeout(it) }
             window.removeEventListener("resize", resizeListener)
             if (runtime.simulation != null) {
                 runtime.simulation.stop()
@@ -225,36 +232,33 @@ fun NetworkGraph(
             }
         }
 
-        nodesList.forEach { node ->
-            if (node.depth == 2) {
-                var count = 0
-                linksList.forEach { link ->
-                    val s = link.source
-                    val t = link.target
-                    if ((t.id == node.id && s.depth == 1) || (s.id == node.id && t.depth == 1)) {
-                        count++
-                    }
-                }
-                node.mutualFriendsCount = count
+        // Single O(E) pass over links to compute depth-2 mutual friend counts and root connectivity
+        val mutualCounts = HashMap<String, Int>()
+        val connectedToRootIds = HashSet<String>()
+        for (link in linksList) {
+            val s = link.source
+            val t = link.target
+            val sId = s.id as String
+            val tId = t.id as String
+            val sDepth = s.depth as Int
+            val tDepth = t.depth as Int
+            if (tDepth == 2 && sDepth == 1) {
+                mutualCounts[tId] = (mutualCounts[tId] ?: 0) + 1
+            } else if (sDepth == 2 && tDepth == 1) {
+                mutualCounts[sId] = (mutualCounts[sId] ?: 0) + 1
             }
+            if (s.isCenter == true) connectedToRootIds.add(tId)
+            if (t.isCenter == true) connectedToRootIds.add(sId)
         }
 
-        val leafFoFIds = mutableSetOf<String>()
-        nodesList.forEach { node ->
+        val leafFoFIds = HashSet<String>()
+        for (node in nodesList) {
             if (node.depth == 2) {
-                var connectedToRoot = false
-                linksList.forEach { link ->
-                    val s = link.source
-                    val t = link.target
-                    if (t.id == node.id || s.id == node.id) {
-                        if (s.isCenter == true || t.isCenter == true) {
-                            connectedToRoot = true
-                        }
-                    }
-                }
+                val id = node.id as String
+                node.mutualFriendsCount = mutualCounts[id] ?: 0
                 val hasBans = (node.vacBanned == true) || ((node.gameBans as Int) > 0)
-                if (!connectedToRoot && !hasBans) {
-                    leafFoFIds.add(node.id as String)
+                if (id !in connectedToRootIds && !hasBans) {
+                    leafFoFIds.add(id)
                 }
             }
         }
@@ -405,10 +409,13 @@ fun NetworkGraph(
                 linkSel.attr("stroke-opacity", 0.3).attr("stroke-width", 1)
             }
             .on("mousemove") { event: dynamic, _: dynamic ->
-                tooltip = tooltip.copy(
-                    x = (event.pageX as Number).toInt(),
-                    y = (event.pageY as Number).toInt(),
-                )
+                val el = runtime.tooltipElement
+                if (el != null) {
+                    val x = (event.pageX as Number).toInt()
+                    val y = (event.pageY as Number).toInt()
+                    el.style.left = "${x + 10}px"
+                    el.style.top = "${y + 10}px"
+                }
             }
 
         if (runtime.simulation == null) {
@@ -426,6 +433,7 @@ fun NetworkGraph(
             val sim = runtime.simulation
             sim.nodes(filteredNodes.toTypedArray())
             sim.force("link", d3.forceLink(filteredLinks.toTypedArray()).id { d: dynamic -> d.id }.distance(distCalc))
+            sim.force("center", d3.forceCenter(width / 2.0, height / 2.0))
             sim.force(
                 "radial",
                 d3.forceRadial(forceCalc, width / 2.0, height / 2.0)
@@ -553,6 +561,10 @@ fun NetworkGraph(
                     style {
                         property("left", "${tooltip.x + 10}px")
                         property("top", "${tooltip.y + 10}px")
+                    }
+                    ref { el ->
+                        runtime.tooltipElement = el
+                        onDispose { runtime.tooltipElement = null }
                     }
                 },
             ) {

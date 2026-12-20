@@ -17,12 +17,21 @@ import io.ktor.server.application.install
 import io.ktor.server.plugins.statuspages.StatusPages
 import io.ktor.server.request.path
 import io.ktor.server.response.header
+import io.ktor.server.response.respond
 import io.ktor.server.response.respondBytes
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
 import io.ktor.server.routing.route
 import io.ktor.server.routing.routing
+
+private val allowedSteamApiPaths: Set<String> = setOf(
+    "/ISteamUser/ResolveVanityURL/v0001/",
+    "/ISteamUser/GetPlayerSummaries/v0002/",
+    "/ISteamUser/GetPlayerBans/v1/",
+    "/ISteamUser/GetFriendList/v0001/",
+    "/IPlayerService/GetOwnedGames/v1/",
+)
 
 fun Application.steambansModule(
     config: BackendConfig,
@@ -33,6 +42,8 @@ fun Application.steambansModule(
         maxAttempts = config.maxRetryAttempts,
         baseDelayMs = config.retryBaseDelayMs,
     )
+    val upstreamCache = UpstreamResponseCache()
+    val staticCache = StaticAssetCache()
 
     install(StatusPages) {
         status(HttpStatusCode.NotFound, HttpStatusCode.Forbidden, HttpStatusCode.InternalServerError) { call, status ->
@@ -70,16 +81,16 @@ fun Application.steambansModule(
             if (config.mockSteamApi) {
                 mountMockSteamApiRoutes()
             } else {
-                mountProxySteamApiRoutes(config, steamApiClient)
+                mountProxySteamApiRoutes(config, steamApiClient, upstreamCache)
             }
         }
 
         get("/index.html") {
-            call.serveIndexHtml(config.staticDir, "no-store")
+            call.serveIndexHtml(config.staticDir, staticCache, "no-store")
         }
 
         get("/") {
-            call.serveIndexHtml(config.staticDir, "no-cache, no-store, must-revalidate")
+            call.serveIndexHtml(config.staticDir, staticCache, "no-cache, no-store, must-revalidate")
         }
 
         get("/{tailcard...}") {
@@ -93,20 +104,27 @@ fun Application.steambansModule(
                 return@get
             }
 
-            // Try static file first if path is safe and corresponds to a file on disk
+            // Try static file first if path is safe and corresponds to a regular file on disk (cached in memory)
             val sanitized = sanitizeRelativePath(rawPath)
             if (sanitized != null && sanitized.isNotEmpty()) {
                 val fullPath = joinPath(config.staticDir, sanitized)
-                val bytes = readFileBytes(fullPath)
-                if (bytes != null) {
+                val asset = staticCache.getOrLoad(fullPath)
+                if (asset != null) {
                     val cacheHeader = when {
                         sanitized == "index.html" -> "no-store"
                         sanitized.endsWith(".css") || sanitized == "steambans-frontend.js" -> "no-cache, must-revalidate"
                         else -> "public, max-age=86400"
                     }
                     call.response.header(HttpHeaders.CacheControl, cacheHeader)
+                    call.response.header(HttpHeaders.ETag, asset.etag)
+                    if (!cacheHeader.contains("no-store") &&
+                        StaticAssetCache.matchesIfNoneMatch(call.request.headers[HttpHeaders.IfNoneMatch], asset.etag)
+                    ) {
+                        call.respond(HttpStatusCode.NotModified)
+                        return@get
+                    }
                     call.respondBytes(
-                        bytes = bytes,
+                        bytes = asset.bytes,
                         contentType = contentTypeForFile(sanitized),
                         status = HttpStatusCode.OK,
                     )
@@ -116,7 +134,7 @@ fun Application.steambansModule(
 
             // SPA deep-link routing: single-segment or two-segment (with optional trailing slash) without dots
             if (isSpaRoute(rawPath)) {
-                call.serveIndexHtml(config.staticDir, "no-cache, no-store, must-revalidate")
+                call.serveIndexHtml(config.staticDir, staticCache, "no-cache, no-store, must-revalidate")
                 return@get
             }
 
@@ -132,12 +150,13 @@ fun Application.steambansModule(
 private fun Route.mountProxySteamApiRoutes(
     config: BackendConfig,
     steamApiClient: SteamApiClient,
+    upstreamCache: UpstreamResponseCache,
 ) {
     get("/ISteamUser/GetPlayerAliases/v1/") {
         val steamId = call.request.queryParameters["steamid"]?.trim().orEmpty()
-        if (steamId.isEmpty()) {
+        if (steamId.isEmpty() || steamId.length > 20 || !steamId.all { it in '0'..'9' }) {
             call.respondText(
-                text = """{"error":"Missing required parameter: steamid"}""",
+                text = """{"error":"Invalid or missing required parameter: steamid"}""",
                 contentType = ContentType.Application.Json,
                 status = HttpStatusCode.BadRequest,
             )
@@ -145,7 +164,46 @@ private fun Route.mountProxySteamApiRoutes(
         }
 
         val url = "${config.steamCommunityBaseUrl}/$steamId/ajaxaliases"
-        when (val result = steamApiClient.getWithRetry(url)) {
+        val cacheKey = "aliases:$steamId"
+        val result = upstreamCache.getOrFetch(
+            key = cacheKey,
+            ttlMs = config.aliasesCacheTtlMs,
+            isCacheable = { it.status == HttpStatusCode.OK },
+        ) {
+            when (val raw = steamApiClient.getWithRetry(url)) {
+                is UpstreamResult.NetworkError -> raw
+                is UpstreamResult.HttpResult -> {
+                    if (raw.status.value in 200..299) {
+                        try {
+                            val entries = SteamJson.decodeFromString<List<SteamAliasEntry>>(
+                                raw.body.ifBlank { "[]" },
+                            )
+                            val aliases = entries
+                                .mapNotNull { it.newname?.trim()?.takeIf(String::isNotEmpty) }
+                                .distinct()
+                            val payload = SteamJson.encodeToString(
+                                AliasesResponse(AliasesInnerResponse(aliases)),
+                            )
+                            UpstreamResult.HttpResult(
+                                status = HttpStatusCode.OK,
+                                body = payload,
+                                contentType = ContentType.Application.Json,
+                            )
+                        } catch (e: Throwable) {
+                            UpstreamResult.HttpResult(
+                                status = HttpStatusCode.InternalServerError,
+                                body = "Error proxying request: ${e.message}",
+                                contentType = ContentType.Text.Plain,
+                            )
+                        }
+                    } else {
+                        raw
+                    }
+                }
+            }
+        }
+
+        when (result) {
             is UpstreamResult.NetworkError -> {
                 call.respondText(
                     text = """{"error": "Unable to reach Steam Community. The service may be down or experiencing issues."}""",
@@ -154,38 +212,28 @@ private fun Route.mountProxySteamApiRoutes(
                 )
             }
             is UpstreamResult.HttpResult -> {
-                if (result.status.value in 200..299) {
-                    try {
-                        val entries = SteamJson.decodeFromString<List<SteamAliasEntry>>(
-                            result.body.ifBlank { "[]" },
-                        )
-                        val aliases = entries
-                            .mapNotNull { it.newname?.trim()?.takeIf(String::isNotEmpty) }
-                            .distinct()
-                        val payload = SteamJson.encodeToString(
-                            AliasesResponse(AliasesInnerResponse(aliases)),
-                        )
-                        call.respondText(payload, ContentType.Application.Json, HttpStatusCode.OK)
-                    } catch (e: Throwable) {
-                        call.respondText(
-                            text = "Error proxying request: ${e.message}",
-                            contentType = ContentType.Text.Plain,
-                            status = HttpStatusCode.InternalServerError,
-                        )
-                    }
-                } else {
-                    call.respondText(
-                        text = result.body,
-                        contentType = result.contentType ?: ContentType.Application.Json,
-                        status = result.status,
-                    )
-                }
+                call.respondText(
+                    text = result.body,
+                    contentType = result.contentType ?: ContentType.Application.Json,
+                    status = result.status,
+                )
             }
         }
     }
 
     get("/{path...}") {
         val apiPath = call.request.path().removePrefix("/steamapi")
+        val normalizedApiPath = if (apiPath.endsWith('/')) apiPath else "$apiPath/"
+        if (normalizedApiPath !in allowedSteamApiPaths) {
+            call.respondText(
+                text = """{"error":"Not found"}""",
+                contentType = ContentType.Application.Json,
+                status = HttpStatusCode.NotFound,
+            )
+            return@get
+        }
+
+        val sortedParams = mutableListOf<Pair<String, String>>()
         val targetUrl = URLBuilder().apply {
             takeFrom("${config.steamApiBaseUrl}$apiPath")
             parameters.append("key", config.steamApiKey)
@@ -193,12 +241,35 @@ private fun Route.mountProxySteamApiRoutes(
                 if (!name.equals("key", ignoreCase = true)) {
                     values.forEach { value ->
                         parameters.append(name, value)
+                        sortedParams.add(name to value)
                     }
                 }
             }
         }.buildString()
 
-        when (val result = steamApiClient.getWithRetry(targetUrl)) {
+        sortedParams.sortWith(compareBy<Pair<String, String>> { it.first }.thenBy { it.second })
+        val cacheKey = buildString {
+            append(normalizedApiPath)
+            append('?')
+            sortedParams.forEachIndexed { idx, (k, v) ->
+                if (idx > 0) append('&')
+                append(k).append('=').append(v)
+            }
+        }
+        val isFriendList = normalizedApiPath == "/ISteamUser/GetFriendList/v0001/"
+
+        val result = upstreamCache.getOrFetch(
+            key = cacheKey,
+            ttlMs = config.upstreamCacheTtlMs,
+            isCacheable = { http ->
+                http.status == HttpStatusCode.OK ||
+                    (isFriendList && http.status == HttpStatusCode.Unauthorized)
+            },
+        ) {
+            steamApiClient.getWithRetry(targetUrl)
+        }
+
+        when (result) {
             is UpstreamResult.NetworkError -> {
                 call.respondText(
                     text = """{"error": "Unable to reach Steam API. The service may be down or experiencing issues."}""",
@@ -269,9 +340,13 @@ private fun Route.mountMockSteamApiRoutes() {
     }
 }
 
-private suspend fun ApplicationCall.serveIndexHtml(staticDir: String, cacheControl: String) {
-    val indexBytes = readFileBytes(joinPath(staticDir, "index.html"))
-    if (indexBytes == null) {
+private suspend fun ApplicationCall.serveIndexHtml(
+    staticDir: String,
+    staticCache: StaticAssetCache,
+    cacheControl: String,
+) {
+    val asset = staticCache.getOrLoad(joinPath(staticDir, "index.html"))
+    if (asset == null) {
         respondText(
             text = ErrorPageRenderer.render(HttpStatusCode.NotFound.value),
             contentType = ContentType.Text.Html,
@@ -281,7 +356,7 @@ private suspend fun ApplicationCall.serveIndexHtml(staticDir: String, cacheContr
     }
     response.header(HttpHeaders.CacheControl, cacheControl)
     respondBytes(
-        bytes = indexBytes,
+        bytes = asset.bytes,
         contentType = ContentType.Text.Html,
         status = HttpStatusCode.OK,
     )

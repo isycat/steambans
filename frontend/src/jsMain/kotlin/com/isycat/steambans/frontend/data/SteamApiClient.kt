@@ -21,7 +21,9 @@ private external fun encodeURIComponent(str: String): String
 
 object SteamApiClient {
     private const val API_BASE = "/steamapi"
-    private const val BATCH_SIZE = 50
+    // Valve's GetPlayerSummaries/v0002 and GetPlayerBans/v1 both accept up to 100 SteamIDs per request.
+    private const val BATCH_SIZE = 100
+    private const val MAX_CONCURRENT_BATCHES = 4
     private const val CS2_APP_ID = 730
 
     private suspend fun safeFetch(url: String): Response {
@@ -137,28 +139,56 @@ object SteamApiClient {
         return friends
     }
 
-    suspend fun getPlayersBatch(steamIds: List<String>): List<SteamPlayer> = coroutineScope {
-        if (steamIds.isEmpty()) return@coroutineScope emptyList()
-        steamIds.chunked(BATCH_SIZE).map { chunk ->
+    private suspend fun <T> fetchBatchesBounded(
+        steamIds: List<String>,
+        fetchChunk: suspend (List<String>) -> List<T>,
+    ): List<T> = coroutineScope {
+        val uniqueIds = steamIds.distinct()
+        if (uniqueIds.isEmpty()) return@coroutineScope emptyList()
+        val chunks = uniqueIds.chunked(BATCH_SIZE)
+        if (chunks.size <= MAX_CONCURRENT_BATCHES) {
+            return@coroutineScope chunks.map { chunk ->
+                async { fetchChunk(chunk) }
+            }.awaitAll().flatten()
+        }
+
+        val results = arrayOfNulls<List<T>>(chunks.size)
+        var nextIndex = 0
+        val workerCount = minOf(MAX_CONCURRENT_BATCHES, chunks.size)
+        List(workerCount) {
             async {
-                val res = safeFetch("$API_BASE/ISteamUser/GetPlayerSummaries/v0002/?steamids=${chunk.joinToString(",")}")
-                if (!res.ok) return@async emptyList()
-                val data = SteamJson.decodeFromString<PlayerSummariesResponse>(res.text().await())
-                data.response.players
+                while (true) {
+                    val idx = nextIndex
+                    if (idx >= chunks.size) break
+                    nextIndex = idx + 1
+                    results[idx] = fetchChunk(chunks[idx])
+                }
             }
-        }.awaitAll().flatten()
+        }.awaitAll()
+
+        val combined = mutableListOf<T>()
+        for (list in results) {
+            if (list != null) combined.addAll(list)
+        }
+        combined
     }
 
-    suspend fun getBansBatch(steamIds: List<String>): List<BanInfo> = coroutineScope {
-        if (steamIds.isEmpty()) return@coroutineScope emptyList()
-        steamIds.chunked(BATCH_SIZE).map { chunk ->
-            async {
-                val res = safeFetch("$API_BASE/ISteamUser/GetPlayerBans/v1/?steamids=${chunk.joinToString(",")}")
-                if (!res.ok) return@async emptyList()
-                val data = SteamJson.decodeFromString<PlayerBansResponse>(res.text().await())
-                data.players
-            }
-        }.awaitAll().flatten()
+    suspend fun getPlayersBatch(steamIds: List<String>): List<SteamPlayer> {
+        return fetchBatchesBounded(steamIds) { chunk ->
+            val res = safeFetch("$API_BASE/ISteamUser/GetPlayerSummaries/v0002/?steamids=${chunk.joinToString(",")}")
+            if (!res.ok) return@fetchBatchesBounded emptyList()
+            val data = SteamJson.decodeFromString<PlayerSummariesResponse>(res.text().await())
+            data.response.players
+        }
+    }
+
+    suspend fun getBansBatch(steamIds: List<String>): List<BanInfo> {
+        return fetchBatchesBounded(steamIds) { chunk ->
+            val res = safeFetch("$API_BASE/ISteamUser/GetPlayerBans/v1/?steamids=${chunk.joinToString(",")}")
+            if (!res.ok) return@fetchBatchesBounded emptyList()
+            val data = SteamJson.decodeFromString<PlayerBansResponse>(res.text().await())
+            data.players
+        }
     }
 
     suspend fun getCs2Playtime(steamId64: String): Int? {

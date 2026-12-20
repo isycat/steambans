@@ -2,12 +2,18 @@ package com.isycat.steambans.backend
 
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.winhttp.WinHttp
+import io.ktor.client.plugins.HttpTimeout
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.addressOf
+import kotlinx.cinterop.alloc
+import kotlinx.cinterop.memScoped
+import kotlinx.cinterop.ptr
 import kotlinx.cinterop.toKString
 import kotlinx.cinterop.usePinned
 import platform.posix.SEEK_END
 import platform.posix.SEEK_SET
+import platform.posix.S_IFMT
+import platform.posix.S_IFREG
 import platform.posix.fclose
 import platform.posix.fopen
 import platform.posix.fread
@@ -16,21 +22,35 @@ import platform.posix.ftell
 import platform.posix.fwrite
 import platform.posix.getenv
 import platform.posix.mkdir
+import platform.posix.stat
+
+private const val MAX_READ_FILE_BYTES: Int = 16 * 1024 * 1024
 
 @OptIn(ExperimentalForeignApi::class)
 actual fun getEnv(name: String): String? = getenv(name)?.toKString()
 
 actual fun createUpstreamHttpClient(): HttpClient = HttpClient(WinHttp) {
     expectSuccess = false
+    install(HttpTimeout) {
+        connectTimeoutMillis = 5_000L
+        requestTimeoutMillis = 15_000L
+        socketTimeoutMillis = 15_000L
+    }
 }
 
 @OptIn(ExperimentalForeignApi::class)
 actual fun readFileBytes(path: String): ByteArray? {
+    val isRegularFile = memScoped {
+        val st = alloc<stat>()
+        stat(path, st.ptr) == 0 && (st.st_mode.toInt() and S_IFMT) == S_IFREG
+    }
+    if (!isRegularFile) return null
+
     val file = fopen(path, "rb") ?: return null
     try {
         if (fseek(file, 0, SEEK_END) != 0) return null
         val size = ftell(file)
-        if (size < 0) return null
+        if (size < 0 || size > MAX_READ_FILE_BYTES) return null
         if (size == 0) return ByteArray(0)
         fseek(file, 0, SEEK_SET)
         val buffer = ByteArray(size)

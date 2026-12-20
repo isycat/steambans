@@ -116,7 +116,7 @@ object SmurfMatcher {
         'џ' to "dz", 'ѕ' to "dz", 'ѓ' to "gj", 'ќ' to "kj",
     )
 
-    private data class AnalyzedName(
+    internal data class AnalyzedName(
         val rawLower: String,
         val folded: String,
         val noSpaces: String,
@@ -125,7 +125,78 @@ object SmurfMatcher {
         val squeezedCore: String,
         val allTokens: List<String>,
         val distinctiveTokens: List<String>,
+        val distinctiveTokenSet: Set<String>,
+        val distinctiveTokenChars: Int,
+        val distinctiveTokenSqueezed: Map<String, String>,
         val distinctiveCore: String,
+        val nonPlaceholderGenericSet: Set<String>,
+        val isPlaceholderOnly: Boolean,
+    ) {
+        private var slavicInitialized: Boolean = false
+        private var cachedSlavicLeetCore: String = ""
+        private var cachedSlavicDistinctiveCore: String = ""
+        private var cachedSlavicTokens: Map<String, String> = emptyMap()
+
+        private fun ensureSlavic() {
+            if (!slavicInitialized) {
+                cachedSlavicLeetCore = canonicalizeSlavicLatin(leetCore)
+                cachedSlavicDistinctiveCore = canonicalizeSlavicLatin(distinctiveCore)
+                cachedSlavicTokens = distinctiveTokenSet.associateWith { canonicalizeSlavicLatin(it) }
+                slavicInitialized = true
+            }
+        }
+
+        fun slavicLeetCore(): String {
+            ensureSlavic()
+            return cachedSlavicLeetCore
+        }
+
+        fun slavicDistinctiveCore(): String {
+            ensureSlavic()
+            return cachedSlavicDistinctiveCore
+        }
+
+        fun slavicToken(token: String): String {
+            ensureSlavic()
+            return cachedSlavicTokens[token] ?: canonicalizeSlavicLatin(token)
+        }
+    }
+
+    class PreparedName internal constructor(
+        val original: String,
+        private val trimmed: String,
+        internal val isEmptyOrUnknown: Boolean,
+        internal val isMostlyCyrillic: Boolean,
+        internal val direct: AnalyzedName?,
+    ) {
+        private var transliteratedComputed: Boolean = false
+        private var cachedTransliterated: AnalyzedName? = null
+
+        internal fun transliteratedAnalyzed(): AnalyzedName {
+            if (!transliteratedComputed) {
+                cachedTransliterated = if (isMostlyCyrillic) {
+                    analyzeName(transliterateCyrillicToLatin(trimmed), foldLatinHomoglyphs = true)
+                } else {
+                    direct!!
+                }
+                transliteratedComputed = true
+            }
+            return cachedTransliterated!!
+        }
+    }
+
+    class PreparedProfile internal constructor(
+        internal val persona: PreparedName,
+        internal val recentNames: List<PreparedName>,
+        internal val vanity: PreparedName?,
+    )
+
+    data class FriendsAnalysis(
+        val sortedFriends: List<FriendData>,
+        val matchesById: Map<String, SmurfMatch>,
+        val strongestMatch: SmurfMatch?,
+        val vacCount: Int,
+        val gameCount: Int,
     )
 
     fun normalizeRecentNames(recentNames: List<String>, currentName: String): List<String> {
@@ -176,32 +247,56 @@ object SmurfMatcher {
         return sb.toString()
     }
 
-    fun getNameSimilarity(name1: String, name2: String): Double {
-        val trimmed1 = stripInvisible(name1).trim()
-        val trimmed2 = stripInvisible(name2).trim()
-        if (trimmed1.isEmpty() || trimmed2.isEmpty()) {
-            return 0.0
+    fun prepareName(name: String): PreparedName {
+        val trimmed = stripInvisible(name).trim()
+        if (trimmed.isEmpty() || trimmed.equals("unknown", ignoreCase = true)) {
+            return PreparedName(
+                original = name,
+                trimmed = trimmed,
+                isEmptyOrUnknown = true,
+                isMostlyCyrillic = false,
+                direct = null,
+            )
         }
-        if (trimmed1.equals("unknown", ignoreCase = true) || trimmed2.equals("unknown", ignoreCase = true)) {
-            return 0.0
-        }
-
-        val cyrillic1 = isMostlyCyrillic(trimmed1)
-        val cyrillic2 = isMostlyCyrillic(trimmed2)
-
-        val directScore = compareAnalyzed(
-            analyzeName(trimmed1, foldLatinHomoglyphs = !cyrillic1),
-            analyzeName(trimmed2, foldLatinHomoglyphs = !cyrillic2),
-            isTransliteratedPass = false,
+        val cyrillic = isMostlyCyrillic(trimmed)
+        return PreparedName(
+            original = name,
+            trimmed = trimmed,
+            isEmptyOrUnknown = false,
+            isMostlyCyrillic = cyrillic,
+            direct = analyzeName(trimmed, foldLatinHomoglyphs = !cyrillic),
         )
+    }
+
+    fun prepareProfile(mainProfile: ProfileSummary): PreparedProfile {
+        val persona = prepareName(mainProfile.persona)
+        val recentNames = mainProfile.recentNames.map { prepareName(it) }
+        val vanity = SteamInputParser.extractVanityFromProfileUrl(mainProfile.profileUrl)?.let { prepareName(it) }
+        return PreparedProfile(
+            persona = persona,
+            recentNames = recentNames,
+            vanity = vanity,
+        )
+    }
+
+    fun getNameSimilarity(name1: String, name2: String): Double {
+        return getPreparedNameSimilarity(prepareName(name1), prepareName(name2))
+    }
+
+    fun getPreparedNameSimilarity(a: PreparedName, b: PreparedName): Double {
+        if (a.isEmptyOrUnknown || b.isEmptyOrUnknown) {
+            return 0.0
+        }
+
+        val directA = a.direct ?: return 0.0
+        val directB = b.direct ?: return 0.0
+        val directScore = compareAnalyzed(directA, directB, isTransliteratedPass = false)
 
         // Additional pass: convert names that are mostly Cyrillic to Latin and compare phonetically.
-        val transliteratedScore = if (cyrillic1 || cyrillic2) {
-            val latin1 = if (cyrillic1) transliterateCyrillicToLatin(trimmed1) else trimmed1
-            val latin2 = if (cyrillic2) transliterateCyrillicToLatin(trimmed2) else trimmed2
+        val transliteratedScore = if (a.isMostlyCyrillic || b.isMostlyCyrillic) {
             val rawCrossScore = compareAnalyzed(
-                analyzeName(latin1, foldLatinHomoglyphs = true),
-                analyzeName(latin2, foldLatinHomoglyphs = true),
+                a.transliteratedAnalyzed(),
+                b.transliteratedAnalyzed(),
                 isTransliteratedPass = true,
             )
             min(0.95, rawCrossScore * TRANSLITERATED_SCORE_SCALE)
@@ -234,8 +329,7 @@ object SmurfMatcher {
 
         // 4. Whole cleaned core equality (decorations, clan tags, promo domains, trailing numbers stripped)
         val bothAllStopWords = a.distinctiveTokens.isEmpty() && b.distinctiveTokens.isEmpty()
-        val eitherPlaceholderOnly = a.allTokens.isNotEmpty() && a.allTokens.all { it in placeholderWords || it in tier1StopWords } ||
-            b.allTokens.isNotEmpty() && b.allTokens.all { it in placeholderWords || it in tier1StopWords }
+        val eitherPlaceholderOnly = a.isPlaceholderOnly || b.isPlaceholderOnly
 
         if (!eitherPlaceholderOnly && a.core.length >= 3 && a.core == b.core && a.core !in tier1StopWords) {
             if (!bothAllStopWords) {
@@ -264,8 +358,8 @@ object SmurfMatcher {
 
         // 7. Transliteration phonetic equality (e.g., "maksim" vs "maxim", "dmitriy" vs "dmitry")
         if (isTransliteratedPass && !bothAllStopWords) {
-            val p1 = canonicalizeSlavicLatin(a.leetCore)
-            val p2 = canonicalizeSlavicLatin(b.leetCore)
+            val p1 = a.slavicLeetCore()
+            val p2 = b.slavicLeetCore()
             if (p1.length >= 4 && p1 == p2 && p1 !in allStopWords) {
                 return 0.90
             }
@@ -274,16 +368,21 @@ object SmurfMatcher {
         var best = 0.0
 
         // 8. Token-level matching on distinctive tokens (order-independent, handles clan tags, suffixes, prefixes)
-        if (a.distinctiveTokens.isNotEmpty() && b.distinctiveTokens.isNotEmpty()) {
-            best = max(best, scoreDistinctiveTokens(a.distinctiveTokens, b.distinctiveTokens, isTransliteratedPass))
+        if (a.distinctiveTokenSet.isNotEmpty() && b.distinctiveTokenSet.isNotEmpty()) {
+            best = max(best, scoreDistinctiveTokens(a, b, isTransliteratedPass))
         } else if (!eitherPlaceholderOnly) {
             // Two or more shared non-placeholder generic words (e.g. "DarkKing" vs "DarkKing_Alt")
-            val nonPlaceholder1 = a.allTokens.filter { it.length >= 3 && it !in tier1StopWords && it !in placeholderWords }.toSet()
-            val nonPlaceholder2 = b.allTokens.filter { it.length >= 3 && it !in tier1StopWords && it !in placeholderWords }.toSet()
-            val shared = nonPlaceholder1.intersect(nonPlaceholder2)
-            if (shared.size >= 2) {
-                val maxSize = max(nonPlaceholder1.size, nonPlaceholder2.size).coerceAtLeast(1)
-                best = max(best, 0.72 + 0.14 * (shared.size.toDouble() / maxSize.toDouble()))
+            val nonPlaceholder1 = a.nonPlaceholderGenericSet
+            val nonPlaceholder2 = b.nonPlaceholderGenericSet
+            if (nonPlaceholder1.size >= 2 && nonPlaceholder2.size >= 2) {
+                var sharedCount = 0
+                for (token in nonPlaceholder1) {
+                    if (token in nonPlaceholder2) sharedCount++
+                }
+                if (sharedCount >= 2) {
+                    val maxSize = max(nonPlaceholder1.size, nonPlaceholder2.size)
+                    best = max(best, 0.72 + 0.14 * (sharedCount.toDouble() / maxSize.toDouble()))
+                }
             }
         }
 
@@ -292,19 +391,19 @@ object SmurfMatcher {
         val coreB = b.distinctiveCore
         if (coreA.length >= 4 && coreB.length >= 4 && coreA !in allStopWords && coreB !in allStopWords) {
             best = max(best, scoreCoreContainment(coreA, coreB))
-            best = max(best, scoreCoreFuzzy(coreA, coreB, isTransliteratedPass))
+            best = max(best, scoreCoreFuzzy(a, b, isTransliteratedPass))
         }
 
         return best
     }
 
     private fun scoreDistinctiveTokens(
-        tokens1: List<String>,
-        tokens2: List<String>,
+        a: AnalyzedName,
+        b: AnalyzedName,
         isTransliteratedPass: Boolean,
     ): Double {
-        val set1 = tokens1.toSet()
-        val set2 = tokens2.toSet()
+        val set1 = a.distinctiveTokenSet
+        val set2 = b.distinctiveTokenSet
 
         // Exact order-independent set match (e.g., "Gabe Newell" vs "Newell Gabe", "Gabe_Pro" vs "Gabe_Smurf")
         if (set1 == set2) {
@@ -312,17 +411,18 @@ object SmurfMatcher {
         }
 
         var bestScore = 0.0
-        val totalCharsMax = max(set1.sumOf { it.length }, set2.sumOf { it.length }).coerceAtLeast(1)
+        val totalCharsMax = max(a.distinctiveTokenChars, b.distinctiveTokenChars).coerceAtLeast(1)
         var exactMatchedChars = 0
+        var longestExact = 0
 
         for (t1 in set1) {
             if (t1 in set2) {
                 exactMatchedChars += t1.length
+                if (t1.length > longestExact) longestExact = t1.length
             }
         }
 
         if (exactMatchedChars > 0) {
-            val longestExact = set1.filter { it in set2 }.maxOf { it.length }
             val coverage = exactMatchedChars.toDouble() / totalCharsMax.toDouble()
             val candidate = when {
                 longestExact >= 4 -> 0.72 + 0.16 * coverage
@@ -337,7 +437,7 @@ object SmurfMatcher {
         for (t1 in set1) {
             for (t2 in set2) {
                 if (t1 == t2) continue
-                val pairScore = scoreTokenPair(t1, t2, isTransliteratedPass)
+                val pairScore = scoreTokenPair(a, t1, b, t2, isTransliteratedPass)
                 if (pairScore > 0.0) {
                     val coverage = min(t1.length, t2.length).toDouble() / totalCharsMax.toDouble()
                     val weighted = pairScore * (0.85 + 0.15 * coverage)
@@ -349,16 +449,22 @@ object SmurfMatcher {
         return min(0.92, bestScore)
     }
 
-    private fun scoreTokenPair(t1: String, t2: String, isTransliteratedPass: Boolean): Double {
-        val s1 = squeezeRepeated(t1)
-        val s2 = squeezeRepeated(t2)
+    private fun scoreTokenPair(
+        a: AnalyzedName,
+        t1: String,
+        b: AnalyzedName,
+        t2: String,
+        isTransliteratedPass: Boolean,
+    ): Double {
+        val s1 = a.distinctiveTokenSqueezed[t1] ?: squeezeRepeated(t1)
+        val s2 = b.distinctiveTokenSqueezed[t2] ?: squeezeRepeated(t2)
         if (s1.length >= 4 && s1 == s2) {
             return 0.86
         }
 
         if (isTransliteratedPass) {
-            val p1 = canonicalizeSlavicLatin(t1)
-            val p2 = canonicalizeSlavicLatin(t2)
+            val p1 = a.slavicToken(t1)
+            val p2 = b.slavicToken(t2)
             if (p1.length >= 4 && p1 == p2) {
                 return 0.88
             }
@@ -401,11 +507,11 @@ object SmurfMatcher {
         return 0.0
     }
 
-    private fun scoreCoreFuzzy(coreA: String, coreB: String, isTransliteratedPass: Boolean): Double {
-        var best = fuzzySimilarity(coreA, coreB, allowShort = isTransliteratedPass)
+    private fun scoreCoreFuzzy(a: AnalyzedName, b: AnalyzedName, isTransliteratedPass: Boolean): Double {
+        var best = fuzzySimilarity(a.distinctiveCore, b.distinctiveCore, allowShort = isTransliteratedPass)
         if (isTransliteratedPass) {
-            val p1 = canonicalizeSlavicLatin(coreA)
-            val p2 = canonicalizeSlavicLatin(coreB)
+            val p1 = a.slavicDistinctiveCore()
+            val p2 = b.slavicDistinctiveCore()
             best = max(best, fuzzySimilarity(p1, p2, allowShort = true))
         }
         return best
@@ -424,7 +530,7 @@ object SmurfMatcher {
         }
         if (abs(a.length - b.length) > maxAllowedDist) return 0.0
 
-        val dist = damerauLevenshtein(a, b)
+        val dist = damerauLevenshtein(a, b, maxAllowedDist)
         if (dist > maxAllowedDist) return 0.0
 
         val ratio = 1.0 - (dist.toDouble() / maxLen.toDouble())
@@ -434,30 +540,43 @@ object SmurfMatcher {
         return min(0.88, 0.60 + 0.32 * ratio)
     }
 
-    private fun damerauLevenshtein(a: String, b: String): Int {
+    private fun damerauLevenshtein(a: String, b: String, maxAllowedDist: Int): Int {
         val lenA = a.length
         val lenB = b.length
         if (lenA == 0) return lenB
         if (lenB == 0) return lenA
 
-        val dp = Array(lenA + 1) { IntArray(lenB + 1) }
-        for (i in 0..lenA) dp[i][0] = i
-        for (j in 0..lenB) dp[0][j] = j
+        var prevPrev = IntArray(lenB + 1)
+        var prev = IntArray(lenB + 1) { it }
+        var curr = IntArray(lenB + 1)
 
         for (i in 1..lenA) {
+            curr[0] = i
+            var rowMin = i
+            val aChar = a[i - 1]
+            val aPrevChar = if (i > 1) a[i - 2] else '\u0000'
             for (j in 1..lenB) {
-                val cost = if (a[i - 1] == b[j - 1]) 0 else 1
+                val bChar = b[j - 1]
+                val cost = if (aChar == bChar) 0 else 1
                 var best = min(
-                    min(dp[i - 1][j] + 1, dp[i][j - 1] + 1),
-                    dp[i - 1][j - 1] + cost,
+                    min(prev[j] + 1, curr[j - 1] + 1),
+                    prev[j - 1] + cost,
                 )
-                if (i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1]) {
-                    best = min(best, dp[i - 2][j - 2] + 1)
+                if (i > 1 && j > 1 && aChar == b[j - 2] && aPrevChar == bChar) {
+                    best = min(best, prevPrev[j - 2] + 1)
                 }
-                dp[i][j] = best
+                curr[j] = best
+                if (best < rowMin) rowMin = best
             }
+            if (rowMin > maxAllowedDist) {
+                return maxAllowedDist + 1
+            }
+            val tmp = prevPrev
+            prevPrev = prev
+            prev = curr
+            curr = tmp
         }
-        return dp[lenA][lenB]
+        return prev[lenB]
     }
 
     private fun analyzeName(raw: String, foldLatinHomoglyphs: Boolean): AnalyzedName {
@@ -487,6 +606,14 @@ object SmurfMatcher {
             .filter { isWordLetter(it) }
         val squeezedCore = squeezeRepeated(leetCore)
         val distinctiveCore = distinctiveTokens.joinToString("")
+        val distinctiveTokenSet = distinctiveTokens.toSet()
+        val distinctiveTokenChars = distinctiveTokenSet.sumOf { it.length }
+        val distinctiveTokenSqueezed = distinctiveTokenSet.associateWith { squeezeRepeated(it) }
+        val nonPlaceholderGenericSet = normalizedTokens
+            .filter { it.length >= 3 && it !in tier1StopWords && it !in placeholderWords }
+            .toSet()
+        val isPlaceholderOnly = normalizedTokens.isNotEmpty() &&
+            normalizedTokens.all { it in placeholderWords || it in tier1StopWords }
 
         return AnalyzedName(
             rawLower = rawLower,
@@ -497,7 +624,12 @@ object SmurfMatcher {
             squeezedCore = squeezedCore,
             allTokens = normalizedTokens,
             distinctiveTokens = distinctiveTokens,
+            distinctiveTokenSet = distinctiveTokenSet,
+            distinctiveTokenChars = distinctiveTokenChars,
+            distinctiveTokenSqueezed = distinctiveTokenSqueezed,
             distinctiveCore = distinctiveCore,
+            nonPlaceholderGenericSet = nonPlaceholderGenericSet,
+            isPlaceholderOnly = isPlaceholderOnly,
         )
     }
 
@@ -807,10 +939,15 @@ object SmurfMatcher {
     }
 
     fun getSmurfMatch(friend: FriendData, mainProfile: ProfileSummary): SmurfMatch? {
-        val friendCurrent = friend.player.personaname
-        val mainCurrent = mainProfile.persona
+        return getSmurfMatch(friend, prepareProfile(mainProfile))
+    }
 
-        val directStrength = getNameSimilarity(friendCurrent, mainCurrent)
+    fun getSmurfMatch(friend: FriendData, preparedProfile: PreparedProfile): SmurfMatch? {
+        val friendCurrent = friend.player.personaname
+        val mainCurrent = preparedProfile.persona.original
+        val preparedFriendCurrent = prepareName(friendCurrent)
+
+        val directStrength = getPreparedNameSimilarity(preparedFriendCurrent, preparedProfile.persona)
         if (directStrength >= MINIMUM_DIRECT_STRENGTH) {
             return SmurfMatch(
                 type = SmurfMatchType.DIRECT,
@@ -830,76 +967,85 @@ object SmurfMatcher {
         }
 
         // 1. Friend's current name vs main profile's recent names
-        for (mainRecent in mainProfile.recentNames) {
-            val sim = getNameSimilarity(friendCurrent, mainRecent)
+        for (mainRecent in preparedProfile.recentNames) {
+            val sim = getPreparedNameSimilarity(preparedFriendCurrent, mainRecent)
             if (sim > 0.0) {
-                considerAlias(sim, "Name \"$friendCurrent\" matches profile's recent name \"$mainRecent\"")
+                considerAlias(sim, "Name \"$friendCurrent\" matches profile's recent name \"${mainRecent.original}\"")
             }
         }
 
+        // Prepare friend's recent names once for checks 2, 3, and 4
+        val preparedFriendRecents = if (friend.recentNames.isNotEmpty()) {
+            friend.recentNames.map { prepareName(it) }
+        } else {
+            emptyList()
+        }
+
         // 2. Friend's recent names vs main profile's current name (reverse direction!)
-        for (friendRecent in friend.recentNames) {
-            val sim = getNameSimilarity(friendRecent, mainCurrent)
+        for (friendRecent in preparedFriendRecents) {
+            val sim = getPreparedNameSimilarity(friendRecent, preparedProfile.persona)
             if (sim > 0.0) {
-                considerAlias(sim, "Friend's recent name \"$friendRecent\" matches \"$mainCurrent\"")
+                considerAlias(sim, "Friend's recent name \"${friendRecent.original}\" matches \"$mainCurrent\"")
             }
         }
 
         // 3. Friend's recent names vs main profile's recent names (shared alias history!)
-        for (friendRecent in friend.recentNames) {
-            for (mainRecent in mainProfile.recentNames) {
-                val sim = getNameSimilarity(friendRecent, mainRecent)
-                if (sim > 0.0) {
-                    considerAlias(
-                        sim,
-                        "Friend's recent name \"$friendRecent\" matches profile's recent name \"$mainRecent\"",
-                    )
+        if (preparedFriendRecents.isNotEmpty() && preparedProfile.recentNames.isNotEmpty()) {
+            for (friendRecent in preparedFriendRecents) {
+                for (mainRecent in preparedProfile.recentNames) {
+                    val sim = getPreparedNameSimilarity(friendRecent, mainRecent)
+                    if (sim > 0.0) {
+                        considerAlias(
+                            sim,
+                            "Friend's recent name \"${friendRecent.original}\" matches profile's recent name \"${mainRecent.original}\"",
+                        )
+                    }
                 }
             }
         }
 
         // 4. Custom vanity URL slugs (non-numeric `/id/<vanity>`) checked both ways
-        val mainVanity = SteamInputParser.extractVanityFromProfileUrl(mainProfile.profileUrl)
-        val friendVanity = SteamInputParser.extractVanityFromProfileUrl(friend.player.profileurl)
+        val mainVanity = preparedProfile.vanity
+        val friendVanity = SteamInputParser.extractVanityFromProfileUrl(friend.player.profileurl)?.let { prepareName(it) }
 
         if (mainVanity != null) {
-            val simCurrent = getNameSimilarity(friendCurrent, mainVanity)
+            val simCurrent = getPreparedNameSimilarity(preparedFriendCurrent, mainVanity)
             if (simCurrent > 0.0) {
-                considerAlias(simCurrent, "Name \"$friendCurrent\" matches profile custom URL \"$mainVanity\"")
+                considerAlias(simCurrent, "Name \"$friendCurrent\" matches profile custom URL \"${mainVanity.original}\"")
             }
-            for (friendRecent in friend.recentNames) {
-                val simRecent = getNameSimilarity(friendRecent, mainVanity)
+            for (friendRecent in preparedFriendRecents) {
+                val simRecent = getPreparedNameSimilarity(friendRecent, mainVanity)
                 if (simRecent > 0.0) {
                     considerAlias(
                         simRecent,
-                        "Friend's recent name \"$friendRecent\" matches profile custom URL \"$mainVanity\"",
+                        "Friend's recent name \"${friendRecent.original}\" matches profile custom URL \"${mainVanity.original}\"",
                     )
                 }
             }
         }
 
         if (friendVanity != null) {
-            val simCurrent = getNameSimilarity(friendVanity, mainCurrent)
+            val simCurrent = getPreparedNameSimilarity(friendVanity, preparedProfile.persona)
             if (simCurrent > 0.0) {
-                considerAlias(simCurrent, "Friend's custom URL \"$friendVanity\" matches \"$mainCurrent\"")
+                considerAlias(simCurrent, "Friend's custom URL \"${friendVanity.original}\" matches \"$mainCurrent\"")
             }
-            for (mainRecent in mainProfile.recentNames) {
-                val simRecent = getNameSimilarity(friendVanity, mainRecent)
+            for (mainRecent in preparedProfile.recentNames) {
+                val simRecent = getPreparedNameSimilarity(friendVanity, mainRecent)
                 if (simRecent > 0.0) {
                     considerAlias(
                         simRecent,
-                        "Friend's custom URL \"$friendVanity\" matches profile's recent name \"$mainRecent\"",
+                        "Friend's custom URL \"${friendVanity.original}\" matches profile's recent name \"${mainRecent.original}\"",
                     )
                 }
             }
         }
 
         if (mainVanity != null && friendVanity != null) {
-            val simVanity = getNameSimilarity(friendVanity, mainVanity)
+            val simVanity = getPreparedNameSimilarity(friendVanity, mainVanity)
             if (simVanity > 0.0) {
                 considerAlias(
                     simVanity,
-                    "Friend's custom URL \"$friendVanity\" matches profile custom URL \"$mainVanity\"",
+                    "Friend's custom URL \"${friendVanity.original}\" matches profile custom URL \"${mainVanity.original}\"",
                 )
             }
         }
@@ -932,20 +1078,62 @@ object SmurfMatcher {
     }
 
     fun getStrongestSmurfMatch(friends: List<FriendData>, mainProfile: ProfileSummary): SmurfMatch? {
-        return friends
-            .mapNotNull { getSmurfMatch(it, mainProfile) }
-            .maxByOrNull { it.strength }
+        if (friends.isEmpty()) return null
+        val prepared = prepareProfile(mainProfile)
+        var strongest: SmurfMatch? = null
+        for (friend in friends) {
+            val match = getSmurfMatch(friend, prepared) ?: continue
+            if (strongest == null || match.strength > strongest.strength) {
+                strongest = match
+            }
+        }
+        return strongest
     }
 
-    fun sortFriends(friends: List<FriendData>, mainProfile: ProfileSummary): List<FriendData> {
-        val matchesById = friends.associate { it.player.steamid to getSmurfMatch(it, mainProfile) }
-        fun smurfRank(friend: FriendData): Int = when (matchesById[friend.player.steamid]?.type) {
+    /**
+     * Single-pass analysis of a friends list against [mainProfile]: prepares [mainProfile] once,
+     * computes all smurf matches, ban counts, strongest match, and sorted order together so callers
+     * never recompute smurf matches multiple times across summary + sort + row rendering.
+     */
+    fun analyzeFriends(friends: List<FriendData>, mainProfile: ProfileSummary): FriendsAnalysis {
+        if (friends.isEmpty()) {
+            return FriendsAnalysis(
+                sortedFriends = emptyList(),
+                matchesById = emptyMap(),
+                strongestMatch = null,
+                vacCount = 0,
+                gameCount = 0,
+            )
+        }
+
+        val prepared = prepareProfile(mainProfile)
+        val matchesById = HashMap<String, SmurfMatch>(friends.size)
+        val lowerNamesById = HashMap<String, String>(friends.size)
+        var strongest: SmurfMatch? = null
+        var vacCount = 0
+        var gameCount = 0
+
+        for (friend in friends) {
+            val id = friend.player.steamid
+            lowerNamesById[id] = friend.player.personaname.lowercase()
+            if (friend.bans.vacBanned) vacCount++
+            if (friend.bans.numberOfGameBans > 0) gameCount++
+            val match = getSmurfMatch(friend, prepared)
+            if (match != null) {
+                matchesById[id] = match
+                if (strongest == null || match.strength > strongest.strength) {
+                    strongest = match
+                }
+            }
+        }
+
+        fun smurfRank(match: SmurfMatch?): Int = when (match?.type) {
             SmurfMatchType.DIRECT -> 2
             SmurfMatchType.RECENT -> 1
             null -> 0
         }
 
-        return friends.sortedWith { a, b ->
+        val sorted = friends.sortedWith { a, b ->
             // 1. VAC bans first
             if (a.bans.vacBanned != b.bans.vacBanned) {
                 return@sortedWith if (a.bans.vacBanned) -1 else 1
@@ -957,17 +1145,33 @@ object SmurfMatcher {
                 return@sortedWith if (aHasGame) -1 else 1
             }
             // 3. Potential smurfs (direct > recent > none, stronger matches first)
-            val smurfDiff = smurfRank(b) - smurfRank(a)
+            val aMatch = matchesById[a.player.steamid]
+            val bMatch = matchesById[b.player.steamid]
+            val smurfDiff = smurfRank(bMatch) - smurfRank(aMatch)
             if (smurfDiff != 0) {
                 return@sortedWith smurfDiff
             }
-            val aStrength = matchesById[a.player.steamid]?.strength ?: 0.0
-            val bStrength = matchesById[b.player.steamid]?.strength ?: 0.0
+            val aStrength = aMatch?.strength ?: 0.0
+            val bStrength = bMatch?.strength ?: 0.0
             if (aStrength != bStrength) {
                 return@sortedWith bStrength.compareTo(aStrength)
             }
             // 4. Alphabetical (case-insensitive)
-            a.player.personaname.lowercase().compareTo(b.player.personaname.lowercase())
+            val aLower = lowerNamesById[a.player.steamid] ?: a.player.personaname.lowercase()
+            val bLower = lowerNamesById[b.player.steamid] ?: b.player.personaname.lowercase()
+            aLower.compareTo(bLower)
         }
+
+        return FriendsAnalysis(
+            sortedFriends = sorted,
+            matchesById = matchesById,
+            strongestMatch = strongest,
+            vacCount = vacCount,
+            gameCount = gameCount,
+        )
+    }
+
+    fun sortFriends(friends: List<FriendData>, mainProfile: ProfileSummary): List<FriendData> {
+        return analyzeFriends(friends, mainProfile).sortedFriends
     }
 }

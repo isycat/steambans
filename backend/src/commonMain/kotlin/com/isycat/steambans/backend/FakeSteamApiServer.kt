@@ -12,6 +12,7 @@ import io.ktor.server.request.path
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.get
 import io.ktor.server.routing.routing
+import kotlinx.coroutines.delay
 
 data class RecordedUpstreamRequest(
     val path: String,
@@ -26,11 +27,13 @@ class FakeSteamApiServer {
     val recordedRequests: MutableList<RecordedUpstreamRequest> = mutableListOf()
     var remaining429Failures: Int = 0
     var forceStatusOnNextRequest: HttpStatusCode? = null
+    var artificialDelayMs: Long = 0L
 
     fun reset() {
         recordedRequests.clear()
         remaining429Failures = 0
         forceStatusOnNextRequest = null
+        artificialDelayMs = 0L
     }
 
     fun installRoutes(application: Application) {
@@ -103,6 +106,10 @@ class FakeSteamApiServer {
                 queryParams = paramsMap,
             ),
         )
+
+        if (artificialDelayMs > 0L) {
+            delay(artificialDelayMs)
+        }
 
         val forced = forceStatusOnNextRequest
         if (forced != null) {

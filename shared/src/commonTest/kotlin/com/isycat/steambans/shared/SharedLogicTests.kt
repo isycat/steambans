@@ -336,6 +336,39 @@ class SharedLogicTests {
             profile,
         )
         assertEquals(listOf("3", "4", "1", "2", "5"), sorted.map { it.player.steamid })
+
+        val allFriends = listOf(
+            cleanFriend,
+            recentSmurf,
+            gameBanFriend,
+            directSmurf,
+            vacFriend,
+            reverseRecentSmurf,
+            sharedRecentSmurf,
+            vanitySmurf,
+        )
+        val analysis = SmurfMatcher.analyzeFriends(allFriends, profile)
+        assertEquals(SmurfMatcher.sortFriends(allFriends, profile), analysis.sortedFriends)
+        assertEquals(SmurfMatcher.getStrongestSmurfMatch(allFriends, profile), analysis.strongestMatch)
+        assertEquals(1, analysis.vacCount)
+        assertEquals(1, analysis.gameCount)
+        for (friend in allFriends) {
+            assertEquals(
+                SmurfMatcher.getSmurfMatch(friend, profile),
+                analysis.matchesById[friend.player.steamid],
+                "analyzeFriends match mismatch for ${friend.player.steamid}",
+            )
+        }
+    }
+
+    @Test
+    fun rollingDamerauLevenshteinHandlesTranspositionsAndEarlyExit() {
+        // Adjacent transposition (OSA distance = 1) should still match strongly
+        assertTrue(SmurfMatcher.getNameSimilarity("ShadowWolf", "SahdowWolf") > 0.7)
+        assertTrue(SmurfMatcher.getNameSimilarity("Karrigan", "Karirgan") > 0.7)
+        // Completely unrelated strings should early-exit cleanly to 0.0
+        assertEquals(0.0, SmurfMatcher.getNameSimilarity("ShadowWolf", "ZephyrDragon"))
+        assertEquals(0.0, SmurfMatcher.getNameSimilarity("Karrigan", "Bumblebee"))
     }
 
     @Test

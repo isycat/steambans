@@ -10,6 +10,8 @@ data class BackendConfig(
     val mockSteamApi: Boolean = false,
     val retryBaseDelayMs: Long = 1000L,
     val maxRetryAttempts: Int = 3,
+    val upstreamCacheTtlMs: Long = 300_000L,
+    val aliasesCacheTtlMs: Long = 1_800_000L,
 ) {
     companion object {
         fun fromEnv(): BackendConfig = BackendConfig(
@@ -26,6 +28,8 @@ data class BackendConfig(
                     ?.any { it.trim().equals("mock", ignoreCase = true) } == true,
             retryBaseDelayMs = getEnv("RETRY_BASE_DELAY_MS")?.toLongOrNull() ?: 1000L,
             maxRetryAttempts = getEnv("MAX_RETRY_ATTEMPTS")?.toIntOrNull() ?: 3,
+            upstreamCacheTtlMs = getEnv("UPSTREAM_CACHE_TTL_MS")?.toLongOrNull() ?: 300_000L,
+            aliasesCacheTtlMs = getEnv("ALIASES_CACHE_TTL_MS")?.toLongOrNull() ?: 1_800_000L,
         )
     }
 }

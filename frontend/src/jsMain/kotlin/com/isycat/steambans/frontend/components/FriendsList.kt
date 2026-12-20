@@ -1,10 +1,13 @@
 package com.isycat.steambans.frontend.components
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import com.isycat.steambans.shared.logic.AccountAgeFormatter
 import com.isycat.steambans.shared.logic.SmurfMatcher
 import com.isycat.steambans.shared.model.FriendData
 import com.isycat.steambans.shared.model.ProfileSummary
+import com.isycat.steambans.shared.model.SmurfMatch
 import com.isycat.steambans.shared.model.SmurfMatchType
 import org.jetbrains.compose.web.attributes.ATarget
 import org.jetbrains.compose.web.attributes.target
@@ -20,6 +23,7 @@ import org.jetbrains.compose.web.dom.Ul
 fun FriendsList(
     friends: List<FriendData>,
     mainProfile: ProfileSummary,
+    analysis: SmurfMatcher.FriendsAnalysis? = null,
     emptyMessage: String? = null,
 ) {
     if (friends.isEmpty()) {
@@ -29,9 +33,13 @@ fun FriendsList(
         return
     }
 
-    val vacCount = friends.count { it.bans.vacBanned }
-    val gameCount = friends.count { it.bans.numberOfGameBans > 0 }
-    val sortedFriends = SmurfMatcher.sortFriends(friends, mainProfile)
+    val resolvedAnalysis = analysis ?: remember(friends, mainProfile) {
+        SmurfMatcher.analyzeFriends(friends, mainProfile)
+    }
+    val vacCount = resolvedAnalysis.vacCount
+    val gameCount = resolvedAnalysis.gameCount
+    val sortedFriends = resolvedAnalysis.sortedFriends
+    val matchesById = resolvedAnalysis.matchesById
 
     Div(attrs = { classes("sb-friends-header") }) {
         H2(attrs = { classes("sb-friends-title") }) {
@@ -60,7 +68,12 @@ fun FriendsList(
 
     Ul(attrs = { classes("sb-friend-list") }) {
         for (friend in sortedFriends) {
-            FriendListItem(friend = friend, mainProfile = mainProfile)
+            key(friend.player.steamid) {
+                FriendListItem(
+                    friend = friend,
+                    smurfMatch = matchesById[friend.player.steamid],
+                )
+            }
         }
     }
 }
@@ -68,9 +81,8 @@ fun FriendsList(
 @Composable
 private fun FriendListItem(
     friend: FriendData,
-    mainProfile: ProfileSummary,
+    smurfMatch: SmurfMatch?,
 ) {
-    val smurfMatch = SmurfMatcher.getSmurfMatch(friend, mainProfile)
     val profilePath = "/${friend.player.steamid}"
 
     Li(attrs = { classes("sb-friend-entry") }) {
