@@ -9,8 +9,10 @@ import kotlin.math.max
 import kotlin.math.min
 
 object SmurfMatcher {
-    private const val MINIMUM_DIRECT_STRENGTH = 0.85
-    private const val TRANSLITERATED_SCORE_SCALE = 0.94
+    private const val MINIMUM_DIRECT_STRENGTH = 0.78
+    private const val STRONG_DIRECT_SHORTCIRCUIT = 0.88
+    private const val MINIMUM_ALIAS_STRENGTH = 0.86
+    private const val TRANSLITERATED_SCORE_SCALE = 0.96
     private const val MAX_ANALYZED_NAME_LENGTH = 128
 
     private val whitespaceRegex = Regex("\\s+")
@@ -34,7 +36,7 @@ object SmurfMatcher {
         "unknown", "anonymous", "noname", "unnamed", "deleted", "private", "default",
         // Common Slavic stop words (Cyrillic + transliterated)
         "eto", "kak", "tak", "bez", "pod", "nad", "pri", "dlya", "ili", "esli", "kto",
-        "chto", "gde", "vse", "moj", "tvoj", "nash", "vash", "oni", "net", "pro",
+        "chto", "gde", "vse", "moj", "tvoj", "nash", "vash", "oni", "net",
         "это", "как", "так", "без", "под", "над", "при", "для", "или", "если", "кто",
         "что", "где", "все", "мой", "твой", "наш", "ваш", "они", "нет",
     )
@@ -46,18 +48,42 @@ object SmurfMatcher {
         "main", "admin", "mod", "demo", "account", "steam", "member", "игрок", "бот",
     )
 
-    // Tier 2: Common gaming/Steam modifier words & tags that must NOT trigger a single-token/substring
-    // match alone, though a single non-placeholder handle ("King" vs "King_2") or 2+ shared non-placeholder
-    // words ("DarkKing" vs "DarkKing_Alt") can still match.
+    // Tier 2: Common gaming/Steam words, animals, nouns, clan names, and common first names
+    // that must NOT trigger partial/subset matches on their own (e.g. "Bread Wizard" vs "Bread Man",
+    // "John Smith" vs "John", "FaZe Niko" vs "FaZe Rain"), though exact whole-handle variants
+    // like "King" vs "King_2" or "Wolf" vs "Wolf_Alt" still match.
     private val tier2GenericWords: Set<String> = placeholderWords + setOf(
+        // Gaming / Steam modifiers & tags
         "pro", "god", "king", "lord", "sir", "mrs", "lil", "big", "old", "new", "bad", "mad",
-        "sad", "red", "raw", "max", "boy", "man", "kid", "bro", "guy", "cat", "dog", "fox",
-        "ace", "vip", "mvp", "fps", "afk", "lol", "wtf", "omg", "lmao", "vac", "csgo", "cs2",
-        "gaming", "official", "real", "fake", "true", "best", "top", "mini", "super", "mega",
-        "ultra", "hyper", "dark", "black", "white", "blue", "green", "gold", "silver", "dead",
-        "evil", "good", "cool", "epic", "elite", "clan", "team", "squad", "crew", "club",
-        "live", "ttv", "twitch", "youtube", "kick", "free", "noob", "newb", "xxx", "xxxx",
+        "sad", "red", "raw", "max", "boy", "man", "kid", "bro", "guy", "ace", "vip", "mvp",
+        "fps", "afk", "lol", "wtf", "omg", "lmao", "vac", "csgo", "cs2", "gaming", "official",
+        "real", "fake", "true", "best", "top", "mini", "super", "mega", "ultra", "hyper",
+        "dark", "black", "white", "blue", "green", "gold", "silver", "dead", "evil", "good",
+        "cool", "epic", "elite", "clan", "team", "squad", "crew", "club", "live", "ttv",
+        "twitch", "youtube", "kick", "free", "noob", "newb", "xxx", "xxxx", "boss", "chief",
+        "captain", "doctor", "master", "legend", "hero", "zero", "alpha", "beta", "omega",
+        "delta", "sigma", "nova", "apex", "faze", "navi", "liquid", "spirit", "vitality",
+        "astralis", "fnatic", "heroic", "mouz", "ence", "furia", "sniper", "killer", "hunter",
+        "slayer", "ninja", "warrior", "soldier", "knight", "wizard", "demon", "angel", "devil",
+        "ghost", "shadow", "phantom", "reaper", "monster", "beast", "dragon", "titan",
+        // Common animals, food, nature, and everyday Steam nouns
+        "cat", "dog", "fox", "wolf", "bear", "lion", "tiger", "goose", "duck", "frog", "fish",
+        "shark", "panda", "monkey", "snake", "eagle", "hawk", "crow", "owl", "rat", "mouse",
+        "bread", "toast", "cheese", "cookie", "pizza", "taco", "bacon", "potato", "banana",
+        "mango", "lemon", "apple", "pickle", "noodle", "waffle", "cake", "coffee", "milk",
+        "fire", "ice", "water", "storm", "frost", "snow", "rain", "star", "moon", "sun",
+        "light", "night", "sky", "blood", "bone", "skull", "blade", "sword", "smoke", "flash",
+        "hell", "love", "life", "time", "world", "home", "king", "queen", "prince", "baby",
+        // Common given names
+        "john", "alex", "mike", "dave", "mark", "luke", "paul", "adam", "eric", "nick", "jack",
+        "jake", "josh", "matt", "chris", "ryan", "kyle", "carl", "tony", "brad", "chad", "greg",
+        "jeff", "sean", "kurt", "owen", "noah", "liam", "cole", "zane", "sam", "dan", "ben",
+        "tom", "joe", "bob", "leo", "jay", "ray", "kai", "ash", "ivan", "vlad", "oleg", "dima",
+        "sasha", "misha", "pasha", "igor", "anton", "roman", "denis", "maxim", "artem", "kirill",
+        "nikita", "sergey", "andrey", "egor", "ilya",
+        // Cyrillic equivalents
         "про", "бог", "царь", "кинг", "дарк", "тим", "клан", "кс2", "ксго", "смурф",
+        "саша", "дима", "влад", "иван", "паша", "миша", "макс", "артем", "денис", "антон",
     )
 
     private val allStopWords: Set<String> = tier1StopWords + tier2GenericWords
@@ -128,21 +154,21 @@ object SmurfMatcher {
         val distinctiveTokens: List<String>,
         val distinctiveTokenSet: Set<String>,
         val distinctiveTokenChars: Int,
-        val distinctiveTokenSqueezed: Map<String, String>,
         val distinctiveCore: String,
         val nonPlaceholderGenericSet: Set<String>,
+        val nonPlaceholderTokens: List<String>,
         val isPlaceholderOnly: Boolean,
     ) {
         private var slavicInitialized: Boolean = false
         private var cachedSlavicLeetCore: String = ""
         private var cachedSlavicDistinctiveCore: String = ""
-        private var cachedSlavicTokens: Map<String, String> = emptyMap()
+        private var cachedSlavicTokenSet: Set<String> = emptySet()
 
         private fun ensureSlavic() {
             if (!slavicInitialized) {
                 cachedSlavicLeetCore = canonicalizeSlavicLatin(leetCore)
                 cachedSlavicDistinctiveCore = canonicalizeSlavicLatin(distinctiveCore)
-                cachedSlavicTokens = distinctiveTokenSet.associateWith { canonicalizeSlavicLatin(it) }
+                cachedSlavicTokenSet = distinctiveTokenSet.mapTo(HashSet()) { canonicalizeSlavicLatin(it) }
                 slavicInitialized = true
             }
         }
@@ -157,9 +183,9 @@ object SmurfMatcher {
             return cachedSlavicDistinctiveCore
         }
 
-        fun slavicToken(token: String): String {
+        fun slavicTokenSet(): Set<String> {
             ensureSlavic()
-            return cachedSlavicTokens[token] ?: canonicalizeSlavicLatin(token)
+            return cachedSlavicTokenSet
         }
     }
 
@@ -314,86 +340,123 @@ object SmurfMatcher {
         b: AnalyzedName,
         isTransliteratedPass: Boolean,
     ): Double {
-        // 1. Exact raw match (excluding placeholder words handled above)
+        // Reject punctuation-only, digit-only, very short (< 3 word letters), or placeholder-only names
+        // (e.g. ".", "?", "123", "gg", "ez", "Player", "Bot", "Anonymous", "Test Friend 1").
+        val eitherPlaceholderOnly = a.isPlaceholderOnly || b.isPlaceholderOnly
+        if (eitherPlaceholderOnly || a.core.length < 3 || b.core.length < 3) {
+            return 0.0
+        }
+
+        val bothAllStopWords = a.distinctiveTokens.isEmpty() && b.distinctiveTokens.isEmpty()
+
+        // 1. Exact raw match
         if (a.rawLower == b.rawLower) {
-            return if (a.rawLower in tier1StopWords && a.rawLower.length <= 3) 0.0 else 1.0
+            if (!bothAllStopWords) return 1.0
+            if (a.nonPlaceholderTokens.size >= 2) return 0.90
+            return if (a.core.length >= 4 && a.core !in tier1StopWords) 0.82 else 0.0
         }
 
         // 2. Exact Unicode/homoglyph-folded match
         if (a.folded.isNotEmpty() && a.folded == b.folded) {
-            return if (a.folded in tier1StopWords && a.folded.length <= 3) 0.0 else 0.98
+            if (!bothAllStopWords) return 0.98
+            if (a.nonPlaceholderTokens.size >= 2) return 0.88
+            return if (a.core.length >= 4 && a.core !in tier1StopWords) 0.82 else 0.0
         }
 
         // 3. Whitespace-insensitive match
         if (a.noSpaces.length >= 3 && a.noSpaces == b.noSpaces && a.noSpaces !in tier1StopWords) {
-            return 0.95
+            if (!bothAllStopWords) return 0.95
+            if (a.nonPlaceholderTokens.size >= 2) return 0.88
+            return if (a.core.length >= 4) 0.82 else 0.0
         }
 
         // 4. Whole cleaned core equality (decorations, clan tags, promo domains, trailing numbers stripped)
-        val bothAllStopWords = a.distinctiveTokens.isEmpty() && b.distinctiveTokens.isEmpty()
-        val eitherPlaceholderOnly = a.isPlaceholderOnly || b.isPlaceholderOnly
-
-        if (!eitherPlaceholderOnly && a.core.length >= 3 && a.core == b.core && a.core !in tier1StopWords) {
+        if (a.core == b.core && a.core !in tier1StopWords) {
             if (!bothAllStopWords) {
                 return 0.92
             }
-            // Single non-placeholder Tier 2 handle like "King" vs "King_2"
-            if (a.allTokens.size == 1 && b.allTokens.size == 1 && a.core.length >= 4 && a.core !in placeholderWords) {
-                return 0.80
+            if (a.nonPlaceholderTokens.size >= 2 && b.nonPlaceholderTokens.size >= 2) {
+                return 0.86
+            }
+            // Exact single non-placeholder handle (e.g. "King" vs "King_2")
+            if (a.nonPlaceholderTokens.size == 1 && b.nonPlaceholderTokens.size == 1 &&
+                a.core.length >= 4 && a.core !in placeholderWords
+            ) {
+                return 0.82
             }
         }
 
         // 5. Leetspeak core equality (e.g., "s1mple" vs "simple", "m0nesy" vs "monesy")
-        if (!eitherPlaceholderOnly && a.leetCore.length >= 3 && a.leetCore == b.leetCore && a.leetCore !in tier1StopWords) {
+        if (a.leetCore.length >= 3 && a.leetCore == b.leetCore && a.leetCore !in tier1StopWords) {
             if (!bothAllStopWords) {
                 return 0.90
             }
-            if (a.allTokens.size == 1 && b.allTokens.size == 1 && a.leetCore.length >= 4 && a.leetCore !in placeholderWords) {
-                return 0.78
+            if (a.nonPlaceholderTokens.size >= 2 && b.nonPlaceholderTokens.size >= 2) {
+                return 0.86
+            }
+            if (a.nonPlaceholderTokens.size == 1 && b.nonPlaceholderTokens.size == 1 &&
+                a.leetCore.length >= 4 && a.leetCore !in placeholderWords
+            ) {
+                return 0.82
             }
         }
 
         // 6. Repeated-letter squeeze equality (e.g., "nikooo" vs "niko", "Кирилл" vs "Кирил")
         if (!bothAllStopWords && a.squeezedCore.length >= 4 && a.squeezedCore == b.squeezedCore && a.squeezedCore !in allStopWords) {
-            return 0.86
+            return 0.88
         }
 
-        // 7. Transliteration phonetic equality (e.g., "maksim" vs "maxim", "dmitriy" vs "dmitry")
-        if (isTransliteratedPass && !bothAllStopWords) {
+        // 7. Transliteration whole-handle phonetic equality (e.g., "Максим" vs "Maxim", "Дмитрий" vs "Dmitry")
+        if (isTransliteratedPass && !eitherPlaceholderOnly) {
             val p1 = a.slavicLeetCore()
             val p2 = b.slavicLeetCore()
-            if (p1.length >= 4 && p1 == p2 && p1 !in allStopWords) {
-                return 0.90
+            if (p1.length >= 4 && p1 == p2 && p1 !in tier1StopWords && p1 !in placeholderWords) {
+                if (!bothAllStopWords) {
+                    return 0.90
+                }
+                if (a.nonPlaceholderTokens.size == 1 && b.nonPlaceholderTokens.size == 1) {
+                    return 0.82
+                }
+            }
+            if (!bothAllStopWords && a.distinctiveTokenSet.isNotEmpty() && a.slavicTokenSet() == b.slavicTokenSet()) {
+                return 0.88
             }
         }
 
         var best = 0.0
 
-        // 8. Token-level matching on distinctive tokens (order-independent, handles clan tags, suffixes, prefixes)
+        // 8. Token-level matching: exact distinctive token set match, or strict single-handle subset
         if (a.distinctiveTokenSet.isNotEmpty() && b.distinctiveTokenSet.isNotEmpty()) {
             best = max(best, scoreDistinctiveTokens(a, b, isTransliteratedPass))
         } else if (!eitherPlaceholderOnly) {
-            // Two or more shared non-placeholder generic words (e.g. "DarkKing" vs "DarkKing_Alt")
-            val nonPlaceholder1 = a.nonPlaceholderGenericSet
-            val nonPlaceholder2 = b.nonPlaceholderGenericSet
-            if (nonPlaceholder1.size >= 2 && nonPlaceholder2.size >= 2) {
-                var sharedCount = 0
-                for (token in nonPlaceholder1) {
-                    if (token in nonPlaceholder2) sharedCount++
-                }
-                if (sharedCount >= 2) {
-                    val maxSize = max(nonPlaceholder1.size, nonPlaceholder2.size)
-                    best = max(best, 0.72 + 0.14 * (sharedCount.toDouble() / maxSize.toDouble()))
+            // Exact match of non-placeholder generic handle(s) after stripping smurf/alt suffixes
+            // (e.g. "Wolf" vs "Wolf_Alt", "DarkKing" vs "DarkKing_Alt"), never partial overlap like "DarkKnight" vs "DarkSoul"
+            val np1 = a.nonPlaceholderGenericSet
+            val np2 = b.nonPlaceholderGenericSet
+            if (np1.isNotEmpty() && np1 == np2) {
+                if (np1.size >= 2) {
+                    best = max(best, 0.86)
+                } else if (np1.first().length >= 4 && a.nonPlaceholderTokens.size == 1 && b.nonPlaceholderTokens.size == 1) {
+                    best = max(best, 0.82)
                 }
             }
         }
 
-        // 9. Distinctive core substring & prefix/suffix matching (handles compound names without spaces)
+        // 9. Strict whole-handle containment & fuzzy typo matching (no short-word or partial-token false positives)
         val coreA = a.distinctiveCore
         val coreB = b.distinctiveCore
         if (coreA.length >= 4 && coreB.length >= 4 && coreA !in allStopWords && coreB !in allStopWords) {
-            best = max(best, scoreCoreContainment(coreA, coreB))
-            best = max(best, scoreCoreFuzzy(a, b, isTransliteratedPass))
+            if (coreA == coreB) {
+                best = max(best, 0.90)
+            } else {
+                best = max(best, scoreCoreContainment(coreA, coreB))
+                best = max(best, scoreCoreFuzzy(a, b, isTransliteratedPass))
+            }
+        } else if (a.nonPlaceholderTokens.size >= 2 && b.nonPlaceholderTokens.size >= 2 &&
+            a.leetCore.length >= 7 && b.leetCore.length >= 7
+        ) {
+            // Compound multi-word handle typo (e.g. "ShadowWolf" vs "SahdowWolf")
+            best = max(best, fuzzySimilarity(a.leetCore, b.leetCore, isTransliteratedPass = isTransliteratedPass))
         }
 
         return best
@@ -407,128 +470,90 @@ object SmurfMatcher {
         val set1 = a.distinctiveTokenSet
         val set2 = b.distinctiveTokenSet
 
-        // Exact order-independent set match (e.g., "Gabe Newell" vs "Newell Gabe", "Gabe_Pro" vs "Gabe_Smurf")
+        // 1. Exact order-independent set match (e.g. "Gabe Newell" vs "Newell Gabe", "Gabe_Pro" vs "Gabe_Smurf",
+        //    "The Gabester" vs "Gabester")
         if (set1 == set2) {
             return if (set1.size >= 2 || set1.first().length >= 4) 0.90 else 0.86
         }
 
-        var bestScore = 0.0
-        val totalCharsMax = max(a.distinctiveTokenChars, b.distinctiveTokenChars).coerceAtLeast(1)
-        var exactMatchedChars = 0
-        var longestExact = 0
-
-        for (t1 in set1) {
-            if (t1 in set2) {
-                exactMatchedChars += t1.length
-                if (t1.length > longestExact) longestExact = t1.length
+        // 2. Exact squeezed distinctive set match (e.g. "Karrigan_Pro" vs "Karigan_Alt")
+        if (set1.size == set2.size) {
+            val sq1 = set1.mapTo(HashSet()) { squeezeRepeated(it) }
+            val sq2 = set2.mapTo(HashSet()) { squeezeRepeated(it) }
+            if (sq1 == sq2 && sq1.all { it.length >= 4 }) {
+                return 0.86
             }
         }
 
-        if (exactMatchedChars > 0) {
-            val coverage = exactMatchedChars.toDouble() / totalCharsMax.toDouble()
-            val candidate = when {
-                longestExact >= 4 -> 0.72 + 0.16 * coverage
-                // 3-char exact non-stopword token (e.g., "bob" in "Bob Smith" vs "Bob Jones")
-                set1.size == 1 || set2.size == 1 -> 0.74 + 0.10 * coverage
-                else -> 0.64 + 0.12 * coverage
+        // 3. Strict whole-handle subset ONLY when a single distinctive handle is completely contained
+        //    in a 2-token name with no conflicting tokens (e.g. "Gabe_2" vs "Gabe Newell"),
+        //    and NEVER when both sides have unshared tokens ("Bob Smith" vs "Bob Jones", "Fire Dragon" vs "Ice Dragon").
+        if (!isTransliteratedPass) {
+            val (smaller, larger, largerChars) = when {
+                set1.size == 1 && set2.size == 2 -> Triple(set1.first(), set2, b.distinctiveTokenChars)
+                set2.size == 1 && set1.size == 2 -> Triple(set2.first(), set1, a.distinctiveTokenChars)
+                else -> return 0.0
             }
-            bestScore = max(bestScore, candidate)
-        }
-
-        // Pairwise token fuzzy & prefix/suffix matching (e.g., "gabe" vs "gabester", "aleksandr" vs "alexander")
-        for (t1 in set1) {
-            for (t2 in set2) {
-                if (t1 == t2) continue
-                val pairScore = scoreTokenPair(a, t1, b, t2, isTransliteratedPass)
-                if (pairScore > 0.0) {
-                    val coverage = min(t1.length, t2.length).toDouble() / totalCharsMax.toDouble()
-                    val weighted = pairScore * (0.85 + 0.15 * coverage)
-                    bestScore = max(bestScore, weighted)
+            if (smaller.length >= 4 && smaller in larger) {
+                val coverage = smaller.length.toDouble() / largerChars.coerceAtLeast(1).toDouble()
+                if (coverage >= 0.35) {
+                    // Capped below MINIMUM_ALIAS_STRENGTH (0.86) so partial subset only triggers on direct current names
+                    return min(0.84, 0.76 + 0.08 * coverage)
                 }
             }
         }
 
-        return min(0.92, bestScore)
-    }
-
-    private fun scoreTokenPair(
-        a: AnalyzedName,
-        t1: String,
-        b: AnalyzedName,
-        t2: String,
-        isTransliteratedPass: Boolean,
-    ): Double {
-        val s1 = a.distinctiveTokenSqueezed[t1] ?: squeezeRepeated(t1)
-        val s2 = b.distinctiveTokenSqueezed[t2] ?: squeezeRepeated(t2)
-        if (s1.length >= 4 && s1 == s2) {
-            return 0.86
-        }
-
-        if (isTransliteratedPass) {
-            val p1 = a.slavicToken(t1)
-            val p2 = b.slavicToken(t2)
-            if (p1.length >= 4 && p1 == p2) {
-                return 0.88
-            }
-            val pFuzzy = fuzzySimilarity(p1, p2, allowShort = true)
-            if (pFuzzy > 0.0) {
-                return pFuzzy
-            }
-        }
-
-        val shorter = if (t1.length <= t2.length) t1 else t2
-        val longer = if (t1.length <= t2.length) t2 else t1
-        if (shorter.length >= 4) {
-            val ratio = shorter.length.toDouble() / longer.length.toDouble()
-            if ((longer.startsWith(shorter) || longer.endsWith(shorter)) && ratio >= 0.40) {
-                return 0.68 + 0.16 * ratio
-            }
-            if (shorter.length >= 5 && longer.contains(shorter) && ratio >= 0.45) {
-                return 0.64 + 0.16 * ratio
-            }
-        }
-
-        return fuzzySimilarity(t1, t2, allowShort = isTransliteratedPass)
+        return 0.0
     }
 
     private fun scoreCoreContainment(coreA: String, coreB: String): Double {
-        if (coreA == coreB) {
-            return 0.90
-        }
         val shorter = if (coreA.length <= coreB.length) coreA else coreB
         val longer = if (coreA.length <= coreB.length) coreB else coreA
-        if (shorter.length < 4) return 0.0
+        // Require a genuinely substantial handle (>= 6 chars, >= 60% coverage) to prevent
+        // false positives like "hell" in "hello", "bread" in "gingerbread", or "goose" in "mongoose".
+        if (shorter.length < 6) return 0.0
 
         val ratio = shorter.length.toDouble() / longer.length.toDouble()
-        if ((longer.startsWith(shorter) || longer.endsWith(shorter)) && ratio >= 0.35) {
-            return 0.66 + 0.20 * ratio
+        if ((longer.startsWith(shorter) || longer.endsWith(shorter)) && ratio >= 0.60) {
+            return min(0.84, 0.74 + 0.14 * ratio)
         }
-        if (shorter.length >= 5 && longer.contains(shorter) && ratio >= 0.40) {
-            return 0.62 + 0.20 * ratio
+        if (shorter.length >= 7 && longer.contains(shorter) && ratio >= 0.65) {
+            return min(0.83, 0.72 + 0.14 * ratio)
         }
         return 0.0
     }
 
     private fun scoreCoreFuzzy(a: AnalyzedName, b: AnalyzedName, isTransliteratedPass: Boolean): Double {
-        var best = fuzzySimilarity(a.distinctiveCore, b.distinctiveCore, allowShort = isTransliteratedPass)
+        var best = fuzzySimilarity(a.distinctiveCore, b.distinctiveCore, isTransliteratedPass = false)
         if (isTransliteratedPass) {
             val p1 = a.slavicDistinctiveCore()
             val p2 = b.slavicDistinctiveCore()
-            best = max(best, fuzzySimilarity(p1, p2, allowShort = true))
+            if (p1.length >= 4 && p1 == p2 && p1 !in allStopWords) {
+                return 0.90
+            }
+            best = max(best, fuzzySimilarity(p1, p2, isTransliteratedPass = true))
         }
         return best
     }
 
-    private fun fuzzySimilarity(a: String, b: String, allowShort: Boolean): Double {
+    private fun fuzzySimilarity(a: String, b: String, isTransliteratedPass: Boolean): Double {
         val maxLen = max(a.length, b.length)
         val minLen = min(a.length, b.length)
-        val minRequiredMaxLen = if (allowShort) 4 else 5
-        if (maxLen < minRequiredMaxLen || minLen < 4) return 0.0
+        // Strict minimum length prevents short-word rhyme false positives (bread/break, wizard/lizard,
+        // cookie/rookie, monkey/donkey, sasha/pasha, volk/volt).
+        val minRequiredMinLen = if (isTransliteratedPass) 5 else 7
+        if (minLen < minRequiredMinLen) return 0.0
+
+        // Require matching first character unless adjacent transposition of the first two characters
+        // (eliminates 90%+ of English rhyme collisions like wizard/lizard, rocket/pocket, potatoes/tomatoes).
+        val sameFirst = a[0] == b[0]
+        val firstTransposed = a.length >= 2 && b.length >= 2 && a[0] == b[1] && a[1] == b[0]
+        if (!sameFirst && !firstTransposed) return 0.0
 
         val maxAllowedDist = when {
-            maxLen <= 5 -> 1
-            maxLen <= 9 -> 2
-            else -> 3
+            isTransliteratedPass -> if (maxLen <= 11) 1 else 2
+            maxLen <= 11 -> 1
+            else -> 2
         }
         if (abs(a.length - b.length) > maxAllowedDist) return 0.0
 
@@ -536,10 +561,10 @@ object SmurfMatcher {
         if (dist > maxAllowedDist) return 0.0
 
         val ratio = 1.0 - (dist.toDouble() / maxLen.toDouble())
-        val threshold = if (allowShort) 0.72 else 0.75
+        val threshold = if (isTransliteratedPass) 0.80 else 0.85
         if (ratio < threshold) return 0.0
 
-        return min(0.88, 0.60 + 0.32 * ratio)
+        return min(0.88, 0.62 + 0.30 * ratio)
     }
 
     private fun damerauLevenshtein(a: String, b: String, maxAllowedDist: Int): Int {
@@ -610,12 +635,12 @@ object SmurfMatcher {
         val distinctiveCore = distinctiveTokens.joinToString("")
         val distinctiveTokenSet = distinctiveTokens.toSet()
         val distinctiveTokenChars = distinctiveTokenSet.sumOf { it.length }
-        val distinctiveTokenSqueezed = distinctiveTokenSet.associateWith { squeezeRepeated(it) }
-        val nonPlaceholderGenericSet = normalizedTokens
-            .filter { it.length >= 3 && it !in tier1StopWords && it !in placeholderWords }
+        val nonPlaceholderTokens = normalizedTokens
+            .filter { it !in tier1StopWords && it !in placeholderWords }
+        val nonPlaceholderGenericSet = nonPlaceholderTokens
+            .filter { it.length >= 3 }
             .toSet()
-        val isPlaceholderOnly = normalizedTokens.isNotEmpty() &&
-            normalizedTokens.all { it in placeholderWords || it in tier1StopWords }
+        val isPlaceholderOnly = normalizedTokens.isNotEmpty() && nonPlaceholderTokens.isEmpty()
 
         return AnalyzedName(
             rawLower = rawLower,
@@ -628,9 +653,9 @@ object SmurfMatcher {
             distinctiveTokens = distinctiveTokens,
             distinctiveTokenSet = distinctiveTokenSet,
             distinctiveTokenChars = distinctiveTokenChars,
-            distinctiveTokenSqueezed = distinctiveTokenSqueezed,
             distinctiveCore = distinctiveCore,
             nonPlaceholderGenericSet = nonPlaceholderGenericSet,
+            nonPlaceholderTokens = nonPlaceholderTokens,
             isPlaceholderOnly = isPlaceholderOnly,
         )
     }
@@ -950,7 +975,7 @@ object SmurfMatcher {
         val preparedFriendCurrent = prepareName(friendCurrent)
 
         val directStrength = getPreparedNameSimilarity(preparedFriendCurrent, preparedProfile.persona)
-        if (directStrength >= MINIMUM_DIRECT_STRENGTH) {
+        if (directStrength >= STRONG_DIRECT_SHORTCIRCUIT) {
             return SmurfMatch(
                 type = SmurfMatchType.DIRECT,
                 strength = directStrength,
@@ -962,7 +987,9 @@ object SmurfMatcher {
         var bestAliasReason: String? = null
 
         fun considerAlias(strength: Double, reason: String) {
-            if (strength > bestAliasStrength) {
+            // Historical alias / custom URL matches require high confidence to avoid combinatorial
+            // false positives across 10x10 alias pairs.
+            if (strength >= MINIMUM_ALIAS_STRENGTH && strength > bestAliasStrength) {
                 bestAliasStrength = strength
                 bestAliasReason = reason
             }
@@ -971,7 +998,7 @@ object SmurfMatcher {
         // 1. Friend's current name vs main profile's recent names
         for (mainRecent in preparedProfile.recentNames) {
             val sim = getPreparedNameSimilarity(preparedFriendCurrent, mainRecent)
-            if (sim > 0.0) {
+            if (sim >= MINIMUM_ALIAS_STRENGTH) {
                 considerAlias(sim, "Name \"$friendCurrent\" matches profile's recent name \"${mainRecent.original}\"")
             }
         }
@@ -983,20 +1010,20 @@ object SmurfMatcher {
             emptyList()
         }
 
-        // 2. Friend's recent names vs main profile's current name (reverse direction!)
+        // 2. Friend's recent names vs main profile's current name (reverse direction)
         for (friendRecent in preparedFriendRecents) {
             val sim = getPreparedNameSimilarity(friendRecent, preparedProfile.persona)
-            if (sim > 0.0) {
+            if (sim >= MINIMUM_ALIAS_STRENGTH) {
                 considerAlias(sim, "Friend's recent name \"${friendRecent.original}\" matches \"$mainCurrent\"")
             }
         }
 
-        // 3. Friend's recent names vs main profile's recent names (shared alias history!)
+        // 3. Friend's recent names vs main profile's recent names (shared alias history)
         if (preparedFriendRecents.isNotEmpty() && preparedProfile.recentNames.isNotEmpty()) {
             for (friendRecent in preparedFriendRecents) {
                 for (mainRecent in preparedProfile.recentNames) {
                     val sim = getPreparedNameSimilarity(friendRecent, mainRecent)
-                    if (sim > 0.0) {
+                    if (sim >= MINIMUM_ALIAS_STRENGTH) {
                         considerAlias(
                             sim,
                             "Friend's recent name \"${friendRecent.original}\" matches profile's recent name \"${mainRecent.original}\"",
@@ -1012,12 +1039,12 @@ object SmurfMatcher {
 
         if (mainVanity != null) {
             val simCurrent = getPreparedNameSimilarity(preparedFriendCurrent, mainVanity)
-            if (simCurrent > 0.0) {
+            if (simCurrent >= MINIMUM_ALIAS_STRENGTH) {
                 considerAlias(simCurrent, "Name \"$friendCurrent\" matches profile custom URL \"${mainVanity.original}\"")
             }
             for (friendRecent in preparedFriendRecents) {
                 val simRecent = getPreparedNameSimilarity(friendRecent, mainVanity)
-                if (simRecent > 0.0) {
+                if (simRecent >= MINIMUM_ALIAS_STRENGTH) {
                     considerAlias(
                         simRecent,
                         "Friend's recent name \"${friendRecent.original}\" matches profile custom URL \"${mainVanity.original}\"",
@@ -1028,12 +1055,12 @@ object SmurfMatcher {
 
         if (friendVanity != null) {
             val simCurrent = getPreparedNameSimilarity(friendVanity, preparedProfile.persona)
-            if (simCurrent > 0.0) {
+            if (simCurrent >= MINIMUM_ALIAS_STRENGTH) {
                 considerAlias(simCurrent, "Friend's custom URL \"${friendVanity.original}\" matches \"$mainCurrent\"")
             }
             for (mainRecent in preparedProfile.recentNames) {
                 val simRecent = getPreparedNameSimilarity(friendVanity, mainRecent)
-                if (simRecent > 0.0) {
+                if (simRecent >= MINIMUM_ALIAS_STRENGTH) {
                     considerAlias(
                         simRecent,
                         "Friend's custom URL \"${friendVanity.original}\" matches profile's recent name \"${mainRecent.original}\"",
@@ -1044,7 +1071,7 @@ object SmurfMatcher {
 
         if (mainVanity != null && friendVanity != null) {
             val simVanity = getPreparedNameSimilarity(friendVanity, mainVanity)
-            if (simVanity > 0.0) {
+            if (simVanity >= MINIMUM_ALIAS_STRENGTH) {
                 considerAlias(
                     simVanity,
                     "Friend's custom URL \"${friendVanity.original}\" matches profile custom URL \"${mainVanity.original}\"",
@@ -1052,7 +1079,7 @@ object SmurfMatcher {
             }
         }
 
-        if (bestAliasStrength > directStrength && bestAliasStrength > 0.0) {
+        if (bestAliasStrength >= MINIMUM_ALIAS_STRENGTH && bestAliasStrength > directStrength) {
             return SmurfMatch(
                 type = SmurfMatchType.RECENT,
                 strength = bestAliasStrength,
@@ -1060,7 +1087,7 @@ object SmurfMatcher {
             )
         }
 
-        return if (directStrength > 0.0) {
+        return if (directStrength >= MINIMUM_DIRECT_STRENGTH) {
             SmurfMatch(
                 type = SmurfMatchType.DIRECT,
                 strength = directStrength,

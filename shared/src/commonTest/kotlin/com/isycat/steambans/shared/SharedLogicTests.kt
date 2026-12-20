@@ -175,6 +175,7 @@ class SharedLogicTests {
     @Test
     fun avoidsStopWordAndShortSubstringFalsePositives() {
         val shouldNotMatch = listOf(
+            // Stop words & placeholders
             "The" to "The Gabester",
             "The" to "Matthew",
             "The" to "Heather",
@@ -191,6 +192,56 @@ class SharedLogicTests {
             "Unknown" to "Unknown",
             "Test Friend 1" to "Test Friend 2",
             "Player 1" to "Player 2",
+            "Player" to "Player",
+            "Bot" to "Bot",
+            "." to ".",
+            "..." to "...",
+            "?" to "?",
+            "123" to "123",
+            "gg" to "gg",
+            "Pro" to "Pro",
+            "CS2" to "CS2",
+            // Shared single word across distinct multi-word handles
+            "Bob Smith" to "Bob Jones",
+            "John Smith" to "John Wick",
+            "Fire Dragon" to "Ice Dragon",
+            "Bread Wizard" to "Dark Wizard",
+            "Bread Wizard" to "Bread Man",
+            "Sir Crouton" to "Sir Lancelot",
+            "FaZe Niko" to "FaZe Rain",
+            "[NAVI] s1mple" to "[NAVI] b1t",
+            "John Smith" to "John",
+            "Dark Wizard" to "Wizard",
+            // Short-word rhyme / fuzzy false positives
+            "Bonk" to "Donk",
+            "Bread" to "Break",
+            "Bread" to "Dread",
+            "Wizard" to "Lizard",
+            "Cookie" to "Rookie",
+            "Monkey" to "Donkey",
+            "Rocket" to "Pocket",
+            "Danger" to "Ranger",
+            "Shadow" to "Shallow",
+            "Spark" to "Shark",
+            "House" to "Mouse",
+            "Light" to "Night",
+            "Potatoes" to "Tomatoes",
+            // Short prefix / suffix substring false positives
+            "Hell" to "Hello",
+            "Mark" to "Market",
+            "Band" to "Bandit",
+            "Bread" to "Gingerbread",
+            "Goose" to "Mongoose",
+            "Star" to "Starlight",
+            "Fire" to "Fireplace",
+            "Rain" to "Rainbow",
+            // Slavic / Cyrillic rhyme & short-word false positives
+            "Саша" to "Паша",
+            "Саша" to "Маша",
+            "Саша" to "Даша",
+            "Саша" to "Саша Про",
+            "Волк" to "Volt",
+            "Волк" to "Folk",
         )
 
         for ((a, b) in shouldNotMatch) {
@@ -208,6 +259,7 @@ class SharedLogicTests {
             "Gabe_Pro" to "Gabe_Smurf",
             "[NAVI] s1mple" to "Simple | key-drop.com",
             "xX_ShadowWolf_Xx" to "ShadowWolf_Alt",
+            "xX_GooseWithADeagle_420_Xx" to "GooseWithADeagle420",
             "S1mple" to "Simple",
             "m0NESY" to "mONESY",
             "D0nk" to "Donk",
@@ -216,7 +268,6 @@ class SharedLogicTests {
             "GabeNewell" to "GabeNewel",
             "Karrigan" to "Karigan",
             "The Gabester" to "Gabester",
-            "Gabe" to "The Gabester",
             "𝐍𝐢𝐤𝐨" to "Niko",
             "Ｎｉｋｏ" to "Niko",
             "Níkö" to "Niko",
@@ -229,7 +280,7 @@ class SharedLogicTests {
         for ((a, b) in shouldMatch) {
             val ab = SmurfMatcher.getNameSimilarity(a, b)
             val ba = SmurfMatcher.getNameSimilarity(b, a)
-            assertTrue(ab > 0.6, "Expected strong match for '$a' vs '$b', got $ab")
+            assertTrue(ab >= 0.78, "Expected strong match (>= 0.78) for '$a' vs '$b', got $ab")
             assertEquals(ab, ba, "Expected symmetric score for '$a' vs '$b'")
         }
     }
@@ -258,7 +309,7 @@ class SharedLogicTests {
         for ((cyr, lat) in cyrillicPairs) {
             val score1 = SmurfMatcher.getNameSimilarity(cyr, lat)
             val score2 = SmurfMatcher.getNameSimilarity(lat, cyr)
-            assertTrue(score1 > 0.6, "Expected Cyrillic-Latin match for '$cyr' vs '$lat', got $score1")
+            assertTrue(score1 >= 0.78, "Expected Cyrillic-Latin match (>= 0.78) for '$cyr' vs '$lat', got $score1")
             assertEquals(score1, score2, "Expected symmetric Cyrillic-Latin score for '$cyr' vs '$lat'")
         }
 
@@ -330,6 +381,19 @@ class SharedLogicTests {
         assertEquals(SmurfMatchType.RECENT, SmurfMatcher.getSmurfMatch(sharedRecentSmurf, profile)?.type)
         assertEquals(SmurfMatchType.RECENT, SmurfMatcher.getSmurfMatch(vanitySmurf, profile)?.type)
         assertNull(SmurfMatcher.getSmurfMatch(cleanFriend, profile))
+
+        // Generic single words or partial matches in historical aliases must NOT trigger false-positive smurf matches
+        val genericAliasProfile = profile.copy(recentNames = listOf("Ghost", "Alex", "Player", "."))
+        val genericAliasFriend = FriendData(
+            player = SteamPlayer(steamid = "99", personaname = "CompletelyDifferent"),
+            bans = BanInfo(steamId = "99"),
+            recentNames = listOf("Ghost", "Alex", "Player", ".", "Gabe_2"),
+            aliasesLoaded = true,
+        )
+        assertNull(
+            SmurfMatcher.getSmurfMatch(genericAliasFriend, genericAliasProfile),
+            "Generic or partial historical alias overlap must not trigger a smurf match",
+        )
 
         val sorted = SmurfMatcher.sortFriends(
             listOf(cleanFriend, recentSmurf, gameBanFriend, directSmurf, vacFriend),
