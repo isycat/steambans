@@ -193,6 +193,9 @@ class SharedLogicTests {
             "Test Friend 1" to "Test Friend 2",
             "Player 1" to "Player 2",
             "Player" to "Player",
+            "PLAYER" to "PLAYER",
+            "THE" to "THE",
+            "NAVI" to "NAVI",
             "Bot" to "Bot",
             "." to ".",
             "..." to "...",
@@ -212,7 +215,7 @@ class SharedLogicTests {
             "[NAVI] s1mple" to "[NAVI] b1t",
             "John Smith" to "John",
             "Dark Wizard" to "Wizard",
-            // Short-word rhyme / fuzzy false positives
+            // No fuzzy / edit-distance / rhyme matching
             "Bonk" to "Donk",
             "Bread" to "Break",
             "Bread" to "Dread",
@@ -226,7 +229,10 @@ class SharedLogicTests {
             "House" to "Mouse",
             "Light" to "Night",
             "Potatoes" to "Tomatoes",
-            // Short prefix / suffix substring false positives
+            "GabeNewell" to "GabeNewelt",
+            "ShadowWolf" to "SahdowWolf",
+            "Karrigan" to "Karirgan",
+            // No arbitrary mid-word substring matching without CaseShift or separator boundaries
             "Hell" to "Hello",
             "Mark" to "Market",
             "Band" to "Bandit",
@@ -235,6 +241,9 @@ class SharedLogicTests {
             "Star" to "Starlight",
             "Fire" to "Fireplace",
             "Rain" to "Rainbow",
+            "Gabe" to "Gabester",
+            "GabeNewell" to "GabeNewellist",
+            "ShadowWolf" to "ShadowWolves",
             // Slavic / Cyrillic rhyme & short-word false positives
             "Саша" to "Паша",
             "Саша" to "Маша",
@@ -255,6 +264,10 @@ class SharedLogicTests {
         val shouldMatch = listOf(
             "Gabe Newell" to "GabeNewell",
             "Gabe Newell" to "Gabe_2",
+            "GabeNewell" to "Gabe_2", // CaseShift boundary ("Gabe" + "Newell") vs separator ("Gabe" + "_2")
+            "Gabe-Newell" to "Gabe", // Separator boundary
+            "AwesomeGabeNewell" to "GabeNewell", // Multi-token CaseShift boundary
+            "Awesome_Gabe_Newell" to "GabeNewell", // Multi-token separator boundary
             "Gabe Newell" to "Newell Gabe",
             "Gabe_Pro" to "Gabe_Smurf",
             "[NAVI] s1mple" to "Simple | key-drop.com",
@@ -265,7 +278,6 @@ class SharedLogicTests {
             "D0nk" to "Donk",
             "4lex" to "Alex",
             "Niko" to "Nikooo",
-            "GabeNewell" to "GabeNewel",
             "Karrigan" to "Karigan",
             "The Gabester" to "Gabester",
             "𝐍𝐢𝐤𝐨" to "Niko",
@@ -295,11 +307,9 @@ class SharedLogicTests {
         val cyrillicPairs = listOf(
             "Волк" to "Volk",
             "Волк_CS2" to "Volk99",
-            "Александр" to "Alexander",
             "Александр" to "Aleksandr",
             "Максим" to "Maxim",
             "Дмитрий" to "Dmitry",
-            "Симпл" to "s1mple",
             "Саша" to "Sasha_Alt",
             "Кирилл" to "Kiril",
             "Артём" to "Artem",
@@ -426,11 +436,11 @@ class SharedLogicTests {
     }
 
     @Test
-    fun rollingDamerauLevenshteinHandlesTranspositionsAndEarlyExit() {
-        // Adjacent transposition (OSA distance = 1) should still match strongly
-        assertTrue(SmurfMatcher.getNameSimilarity("ShadowWolf", "SahdowWolf") > 0.7)
-        assertTrue(SmurfMatcher.getNameSimilarity("Karrigan", "Karirgan") > 0.7)
-        // Completely unrelated strings should early-exit cleanly to 0.0
+    fun rejectsFuzzyTyposAndArbitrarySubstrings() {
+        // No fuzzy edit-distance matching and no mid-word substring matching
+        assertEquals(0.0, SmurfMatcher.getNameSimilarity("ShadowWolf", "SahdowWolf"))
+        assertEquals(0.0, SmurfMatcher.getNameSimilarity("Karrigan", "Karirgan"))
+        assertEquals(0.0, SmurfMatcher.getNameSimilarity("GabeNewell", "GabeNewelt"))
         assertEquals(0.0, SmurfMatcher.getNameSimilarity("ShadowWolf", "ZephyrDragon"))
         assertEquals(0.0, SmurfMatcher.getNameSimilarity("Karrigan", "Bumblebee"))
     }

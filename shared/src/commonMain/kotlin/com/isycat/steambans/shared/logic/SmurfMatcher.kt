@@ -4,7 +4,6 @@ import com.isycat.steambans.shared.model.FriendData
 import com.isycat.steambans.shared.model.ProfileSummary
 import com.isycat.steambans.shared.model.SmurfMatch
 import com.isycat.steambans.shared.model.SmurfMatchType
-import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 
@@ -46,6 +45,9 @@ object SmurfMatcher {
     private val placeholderWords: Set<String> = setOf(
         "player", "user", "gamer", "guest", "friend", "test", "bot", "smurf", "alt",
         "main", "admin", "mod", "demo", "account", "steam", "member", "игрок", "бот",
+        // Common esports org / game tags that should never trigger a match on their own
+        "csgo", "cs2", "faze", "navi", "liquid", "spirit", "vitality", "astralis",
+        "fnatic", "heroic", "mouz", "ence", "furia", "ttv", "twitch", "youtube", "kick",
     )
 
     // Tier 2: Common gaming/Steam words, animals, nouns, clan names, and common first names
@@ -442,21 +444,19 @@ object SmurfMatcher {
             }
         }
 
-        // 9. Strict whole-handle containment & fuzzy typo matching (no short-word or partial-token false positives)
+        // 9. Exact distinctive core match (no fuzzy/rhyme or arbitrary mid-word substring matching)
         val coreA = a.distinctiveCore
         val coreB = b.distinctiveCore
         if (coreA.length >= 4 && coreB.length >= 4 && coreA !in allStopWords && coreB !in allStopWords) {
             if (coreA == coreB) {
                 best = max(best, 0.90)
-            } else {
-                best = max(best, scoreCoreContainment(coreA, coreB))
-                best = max(best, scoreCoreFuzzy(a, b, isTransliteratedPass))
+            } else if (isTransliteratedPass) {
+                val p1 = a.slavicDistinctiveCore()
+                val p2 = b.slavicDistinctiveCore()
+                if (p1.length >= 4 && p1 == p2 && p1 !in allStopWords) {
+                    best = max(best, 0.90)
+                }
             }
-        } else if (a.nonPlaceholderTokens.size >= 2 && b.nonPlaceholderTokens.size >= 2 &&
-            a.leetCore.length >= 7 && b.leetCore.length >= 7
-        ) {
-            // Compound multi-word handle typo (e.g. "ShadowWolf" vs "SahdowWolf")
-            best = max(best, fuzzySimilarity(a.leetCore, b.leetCore, isTransliteratedPass = isTransliteratedPass))
         }
 
         return best
@@ -485,125 +485,31 @@ object SmurfMatcher {
             }
         }
 
-        // 3. Strict whole-handle subset ONLY when a single distinctive handle is completely contained
-        //    in a 2-token name with no conflicting tokens (e.g. "Gabe_2" vs "Gabe Newell"),
-        //    and NEVER when both sides have unshared tokens ("Bob Smith" vs "Bob Jones", "Fire Dragon" vs "Ice Dragon").
+        // 3. Whole-token boundary subset ONLY on tokens cleanly split by CaseShiftSituations or
+        //    Separator-symbol_things (never mid-word substrings and never when both sides have
+        //    conflicting unshared tokens like "Bob Smith" vs "Bob Jones").
         if (!isTransliteratedPass) {
             val (smaller, larger, largerChars) = when {
-                set1.size == 1 && set2.size == 2 -> Triple(set1.first(), set2, b.distinctiveTokenChars)
-                set2.size == 1 && set1.size == 2 -> Triple(set2.first(), set1, a.distinctiveTokenChars)
+                set1.size < set2.size && set1.all { it in set2 } -> Triple(set1, set2, b.distinctiveTokenChars)
+                set2.size < set1.size && set2.all { it in set1 } -> Triple(set2, set1, a.distinctiveTokenChars)
                 else -> return 0.0
             }
-            if (smaller.length >= 4 && smaller in larger) {
-                val coverage = smaller.length.toDouble() / largerChars.coerceAtLeast(1).toDouble()
-                if (coverage >= 0.35) {
-                    // Capped below MINIMUM_ALIAS_STRENGTH (0.86) so partial subset only triggers on direct current names
-                    return min(0.84, 0.76 + 0.08 * coverage)
+            if (smaller.size >= 2) {
+                return 0.86
+            }
+            if (smaller.size == 1 && larger.size == 2) {
+                val token = smaller.first()
+                if (token.length >= 4) {
+                    val coverage = token.length.toDouble() / largerChars.coerceAtLeast(1).toDouble()
+                    if (coverage >= 0.35) {
+                        // Capped below MINIMUM_ALIAS_STRENGTH (0.86) so single-token subset only triggers on direct names
+                        return min(0.84, 0.76 + 0.08 * coverage)
+                    }
                 }
             }
         }
 
         return 0.0
-    }
-
-    private fun scoreCoreContainment(coreA: String, coreB: String): Double {
-        val shorter = if (coreA.length <= coreB.length) coreA else coreB
-        val longer = if (coreA.length <= coreB.length) coreB else coreA
-        // Require a genuinely substantial handle (>= 6 chars, >= 60% coverage) to prevent
-        // false positives like "hell" in "hello", "bread" in "gingerbread", or "goose" in "mongoose".
-        if (shorter.length < 6) return 0.0
-
-        val ratio = shorter.length.toDouble() / longer.length.toDouble()
-        if ((longer.startsWith(shorter) || longer.endsWith(shorter)) && ratio >= 0.60) {
-            return min(0.84, 0.74 + 0.14 * ratio)
-        }
-        if (shorter.length >= 7 && longer.contains(shorter) && ratio >= 0.65) {
-            return min(0.83, 0.72 + 0.14 * ratio)
-        }
-        return 0.0
-    }
-
-    private fun scoreCoreFuzzy(a: AnalyzedName, b: AnalyzedName, isTransliteratedPass: Boolean): Double {
-        var best = fuzzySimilarity(a.distinctiveCore, b.distinctiveCore, isTransliteratedPass = false)
-        if (isTransliteratedPass) {
-            val p1 = a.slavicDistinctiveCore()
-            val p2 = b.slavicDistinctiveCore()
-            if (p1.length >= 4 && p1 == p2 && p1 !in allStopWords) {
-                return 0.90
-            }
-            best = max(best, fuzzySimilarity(p1, p2, isTransliteratedPass = true))
-        }
-        return best
-    }
-
-    private fun fuzzySimilarity(a: String, b: String, isTransliteratedPass: Boolean): Double {
-        val maxLen = max(a.length, b.length)
-        val minLen = min(a.length, b.length)
-        // Strict minimum length prevents short-word rhyme false positives (bread/break, wizard/lizard,
-        // cookie/rookie, monkey/donkey, sasha/pasha, volk/volt).
-        val minRequiredMinLen = if (isTransliteratedPass) 5 else 7
-        if (minLen < minRequiredMinLen) return 0.0
-
-        // Require matching first character unless adjacent transposition of the first two characters
-        // (eliminates 90%+ of English rhyme collisions like wizard/lizard, rocket/pocket, potatoes/tomatoes).
-        val sameFirst = a[0] == b[0]
-        val firstTransposed = a.length >= 2 && b.length >= 2 && a[0] == b[1] && a[1] == b[0]
-        if (!sameFirst && !firstTransposed) return 0.0
-
-        val maxAllowedDist = when {
-            isTransliteratedPass -> if (maxLen <= 11) 1 else 2
-            maxLen <= 11 -> 1
-            else -> 2
-        }
-        if (abs(a.length - b.length) > maxAllowedDist) return 0.0
-
-        val dist = damerauLevenshtein(a, b, maxAllowedDist)
-        if (dist > maxAllowedDist) return 0.0
-
-        val ratio = 1.0 - (dist.toDouble() / maxLen.toDouble())
-        val threshold = if (isTransliteratedPass) 0.80 else 0.85
-        if (ratio < threshold) return 0.0
-
-        return min(0.88, 0.62 + 0.30 * ratio)
-    }
-
-    private fun damerauLevenshtein(a: String, b: String, maxAllowedDist: Int): Int {
-        val lenA = a.length
-        val lenB = b.length
-        if (lenA == 0) return lenB
-        if (lenB == 0) return lenA
-
-        var prevPrev = IntArray(lenB + 1)
-        var prev = IntArray(lenB + 1) { it }
-        var curr = IntArray(lenB + 1)
-
-        for (i in 1..lenA) {
-            curr[0] = i
-            var rowMin = i
-            val aChar = a[i - 1]
-            val aPrevChar = if (i > 1) a[i - 2] else '\u0000'
-            for (j in 1..lenB) {
-                val bChar = b[j - 1]
-                val cost = if (aChar == bChar) 0 else 1
-                var best = min(
-                    min(prev[j] + 1, curr[j - 1] + 1),
-                    prev[j - 1] + cost,
-                )
-                if (i > 1 && j > 1 && aChar == b[j - 2] && aPrevChar == bChar) {
-                    best = min(best, prevPrev[j - 2] + 1)
-                }
-                curr[j] = best
-                if (best < rowMin) rowMin = best
-            }
-            if (rowMin > maxAllowedDist) {
-                return maxAllowedDist + 1
-            }
-            val tmp = prevPrev
-            prevPrev = prev
-            prev = curr
-            curr = tmp
-        }
-        return prev[lenB]
     }
 
     private fun analyzeName(raw: String, foldLatinHomoglyphs: Boolean): AnalyzedName {
@@ -683,28 +589,38 @@ object SmurfMatcher {
     private fun tokenize(text: String): List<String> {
         val result = mutableListOf<String>()
         val current = StringBuilder()
+        var prevOrigChar: Char? = null
 
         fun flush() {
             if (current.isNotEmpty()) {
                 result.add(current.toString())
                 current.clear()
+                prevOrigChar = null
             }
         }
 
         for (i in text.indices) {
             val ch = text[i]
             if (isWordLetter(ch) || ch in '0'..'9') {
-                // Split camelCase boundary (lowercase -> uppercase in original folded string)
-                if (current.isNotEmpty() && ch.isUpperCase() && current.last().isLowerCase()) {
-                    flush()
+                // Split genuine CaseShift boundaries: lower->Upper ("GabeNewell") and
+                // ACRONYM->Word ("CSGOWolf", "GooseWithADeagle"), without shattering ALLCAPS ("PLAYER", "NAVI").
+                val prev = prevOrigChar
+                if (current.isNotEmpty() && prev != null && ch.isUpperCase()) {
+                    val lowerToUpper = prev.isLowerCase()
+                    val acronymToWord = prev.isUpperCase() && i + 1 < text.length && text[i + 1].isLowerCase()
+                    if (lowerToUpper || acronymToWord) {
+                        flush()
+                    }
                 }
                 current.append(ch.lowercaseChar())
+                prevOrigChar = ch
             } else if (ch == '@' || ch == '$' || ch == '!') {
                 // Keep inline leetspeak symbols when adjacent to word letters
                 val prevLetter = current.isNotEmpty() && isWordLetter(current.last())
                 val nextLetter = i + 1 < text.length && isWordLetter(text[i + 1])
                 if (prevLetter || nextLetter) {
                     current.append(ch)
+                    prevOrigChar = ch
                 } else {
                     flush()
                 }
