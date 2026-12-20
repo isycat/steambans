@@ -2,6 +2,8 @@
 
 Steam VAC & Friends Checker — a Kotlin Multiplatform application with a **Kotlin/Native (Ktor CIO)** backend deployed as a native binary on Google Cloud Run and a **Kotlin Compose HTML + Material 3 Expressive** frontend.
 
+![Steam VAC & Friends Checker screenshot](docs/screenshot.jpg)
+
 ## Architecture
 
 ```
