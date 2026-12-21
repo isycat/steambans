@@ -204,7 +204,16 @@ class SharedLogicTests {
             "gg" to "gg",
             "Pro" to "Pro",
             "CS2" to "CS2",
-            // Shared single word across distinct multi-word handles
+            // Shared single word / multi-word names that are obviously different people
+            "the cool guy" to "the suspect ok",
+            "the cool suspect" to "the suspect ok",
+            "the suspect ok" to "suspect",
+            "the cool guy" to "cool",
+            "Dark Shadow Steve" to "Cool Fire Steve",
+            "Happy Camper" to "Happy",
+            "Toxic Avenger" to "Toxic",
+            "Silent Assassin" to "Silent",
+            "Purple Elephant" to "Purple",
             "Bob Smith" to "Bob Jones",
             "John Smith" to "John Wick",
             "Fire Dragon" to "Ice Dragon",
@@ -215,6 +224,17 @@ class SharedLogicTests {
             "[NAVI] s1mple" to "[NAVI] b1t",
             "John Smith" to "John",
             "Dark Wizard" to "Wizard",
+            // Normal 2-letter doubles must NEVER be collapsed into different English words
+            "Good" to "God",
+            "Shoot" to "Shot",
+            "Speed" to "Sped",
+            "Loose" to "Lose",
+            "Dinner" to "Diner",
+            "Dessert" to "Desert",
+            "Supper" to "Super",
+            "Latter" to "Later",
+            "Comma" to "Coma",
+            "Cutter" to "Cuter",
             // No fuzzy / edit-distance / rhyme matching
             "Bonk" to "Donk",
             "Bread" to "Break",
@@ -265,11 +285,11 @@ class SharedLogicTests {
             "Gabe Newell" to "GabeNewell",
             "Gabe Newell" to "Gabe_2",
             "GabeNewell" to "Gabe_2", // CaseShift boundary ("Gabe" + "Newell") vs separator ("Gabe" + "_2")
-            "Gabe-Newell" to "Gabe", // Separator boundary
+            "Gabe-Newell" to "Gabe_2", // Separator boundary + explicit alt marker
             "AwesomeGabeNewell" to "GabeNewell", // Multi-token CaseShift boundary
             "Awesome_Gabe_Newell" to "GabeNewell", // Multi-token separator boundary
             "Gabe Newell" to "Newell Gabe",
-            "Gabe_Pro" to "Gabe_Smurf",
+            "Gabe_Alt" to "Gabe_Smurf",
             "[NAVI] s1mple" to "Simple | key-drop.com",
             "xX_ShadowWolf_Xx" to "ShadowWolf_Alt",
             "xX_GooseWithADeagle_420_Xx" to "GooseWithADeagle420",
@@ -278,7 +298,6 @@ class SharedLogicTests {
             "D0nk" to "Donk",
             "4lex" to "Alex",
             "Niko" to "Nikooo",
-            "Karrigan" to "Karigan",
             "The Gabester" to "Gabester",
             "𝐍𝐢𝐤𝐨" to "Niko",
             "Ｎｉｋｏ" to "Niko",

@@ -104,6 +104,8 @@ fun App() {
                     isLoading = false
                 },
                 onLoadingStart = {
+                    profileSummary = null
+                    friends = emptyList()
                     friendsEmptyMessage = null
                     isLoading = true
                 },

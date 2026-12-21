@@ -40,34 +40,41 @@ object SmurfMatcher {
         "что", "где", "все", "мой", "твой", "наш", "ваш", "они", "нет",
     )
 
-    // Placeholder gaming words that shouldn't even match on digit-stripped whole-core equality
-    // (e.g. "Player 1" vs "Player 2", "Test Friend 1" vs "Test Friend 2").
-    private val placeholderWords: Set<String> = setOf(
-        "player", "user", "gamer", "guest", "friend", "test", "bot", "smurf", "alt",
-        "main", "admin", "mod", "demo", "account", "steam", "member", "игрок", "бот",
-        // Common esports org / game tags that should never trigger a match on their own
-        "csgo", "cs2", "faze", "navi", "liquid", "spirit", "vitality", "astralis",
-        "fnatic", "heroic", "mouz", "ence", "furia", "ttv", "twitch", "youtube", "kick",
+    // Explicit alt/smurf/platform wrapper tokens that can be stripped without changing identity
+    // (e.g. "ShadowWolf_Alt", "Gabe_Smurf", "Volk_CS2", "Niko_TTV").
+    // Real descriptive words ("cool", "guy", "dark", "fire", "king", "wolf", "ok", etc.) are
+    // NEVER silently deleted from multi-word handles.
+    private val wrapperSuffixWords: Set<String> = setOf(
+        "alt", "smurf", "main", "cs", "cs2", "csgo", "tv", "ttv", "twitch", "yt", "youtube",
+        "kick", "live", "official", "jr", "nd",
     )
 
-    // Tier 2: Common gaming/Steam words, animals, nouns, clan names, and common first names
-    // that must NOT trigger partial/subset matches on their own (e.g. "Bread Wizard" vs "Bread Man",
-    // "John Smith" vs "John", "FaZe Niko" vs "FaZe Rain"), though exact whole-handle variants
-    // like "King" vs "King_2" or "Wolf" vs "Wolf_Alt" still match.
-    private val tier2GenericWords: Set<String> = placeholderWords + setOf(
-        // Gaming / Steam modifiers & tags
+    // Placeholder gaming words that should never trigger a match on their own
+    // (e.g. "Player 1" vs "Player 2", "Test Friend 1" vs "Test Friend 2", "NAVI" vs "NAVI").
+    private val placeholderWords: Set<String> = wrapperSuffixWords + setOf(
+        "player", "user", "gamer", "guest", "friend", "test", "bot", "admin", "mod", "demo",
+        "account", "steam", "member", "игрок", "бот",
+        // Common esports org tags that should never trigger a match on their own
+        "faze", "navi", "liquid", "spirit", "vitality", "astralis", "fnatic", "heroic",
+        "mouz", "ence", "furia",
+    )
+
+    // Common English words, modifiers, nouns, and first names: NEVER stripped from multi-word
+    // names, only used to prevent a single generic word from matching as a partial subset or
+    // via historical aliases (e.g. "Happy" vs "Happy Camper", "the cool guy" vs "the suspect ok").
+    private val commonGenericWords: Set<String> = placeholderWords + setOf(
+        // Common adjectives & modifiers
         "pro", "god", "king", "lord", "sir", "mrs", "lil", "big", "old", "new", "bad", "mad",
         "sad", "red", "raw", "max", "boy", "man", "kid", "bro", "guy", "ace", "vip", "mvp",
-        "fps", "afk", "lol", "wtf", "omg", "lmao", "vac", "csgo", "cs2", "gaming", "official",
-        "real", "fake", "true", "best", "top", "mini", "super", "mega", "ultra", "hyper",
-        "dark", "black", "white", "blue", "green", "gold", "silver", "dead", "evil", "good",
-        "cool", "epic", "elite", "clan", "team", "squad", "crew", "club", "live", "ttv",
-        "twitch", "youtube", "kick", "free", "noob", "newb", "xxx", "xxxx", "boss", "chief",
-        "captain", "doctor", "master", "legend", "hero", "zero", "alpha", "beta", "omega",
-        "delta", "sigma", "nova", "apex", "faze", "navi", "liquid", "spirit", "vitality",
-        "astralis", "fnatic", "heroic", "mouz", "ence", "furia", "sniper", "killer", "hunter",
+        "fps", "afk", "lol", "wtf", "omg", "lmao", "vac", "gaming", "real", "fake", "true",
+        "best", "top", "mini", "super", "mega", "ultra", "hyper", "dark", "black", "white",
+        "blue", "green", "gold", "silver", "dead", "evil", "good", "cool", "epic", "elite",
+        "clan", "team", "squad", "crew", "club", "free", "noob", "newb", "xxx", "xxxx",
+        "boss", "chief", "captain", "doctor", "master", "legend", "hero", "zero", "alpha",
+        "beta", "omega", "delta", "sigma", "nova", "apex", "sniper", "killer", "hunter",
         "slayer", "ninja", "warrior", "soldier", "knight", "wizard", "demon", "angel", "devil",
         "ghost", "shadow", "phantom", "reaper", "monster", "beast", "dragon", "titan",
+        "happy", "funny", "toxic", "crazy", "lucky", "silent", "broken", "purple", "suspect",
         // Common animals, food, nature, and everyday Steam nouns
         "cat", "dog", "fox", "wolf", "bear", "lion", "tiger", "goose", "duck", "frog", "fish",
         "shark", "panda", "monkey", "snake", "eagle", "hawk", "crow", "owl", "rat", "mouse",
@@ -75,7 +82,7 @@ object SmurfMatcher {
         "mango", "lemon", "apple", "pickle", "noodle", "waffle", "cake", "coffee", "milk",
         "fire", "ice", "water", "storm", "frost", "snow", "rain", "star", "moon", "sun",
         "light", "night", "sky", "blood", "bone", "skull", "blade", "sword", "smoke", "flash",
-        "hell", "love", "life", "time", "world", "home", "king", "queen", "prince", "baby",
+        "hell", "love", "life", "time", "world", "home", "queen", "prince", "baby",
         // Common given names
         "john", "alex", "mike", "dave", "mark", "luke", "paul", "adam", "eric", "nick", "jack",
         "jake", "josh", "matt", "chris", "ryan", "kyle", "carl", "tony", "brad", "chad", "greg",
@@ -88,7 +95,7 @@ object SmurfMatcher {
         "саша", "дима", "влад", "иван", "паша", "миша", "макс", "артем", "денис", "антон",
     )
 
-    private val allStopWords: Set<String> = tier1StopWords + tier2GenericWords
+    private val allStopWords: Set<String> = tier1StopWords + commonGenericWords
 
     private val smallCapsMap: Map<Char, Char> = mapOf(
         'ᴀ' to 'a', 'ʙ' to 'b', 'ᴄ' to 'c', 'ᴅ' to 'd', 'ᴇ' to 'e', 'ꜰ' to 'f', 'ɢ' to 'g',
@@ -151,43 +158,41 @@ object SmurfMatcher {
         val noSpaces: String,
         val core: String,
         val leetCore: String,
-        val squeezedCore: String,
+        val stretchedCore: String,
         val allTokens: List<String>,
-        val distinctiveTokens: List<String>,
-        val distinctiveTokenSet: Set<String>,
-        val distinctiveTokenChars: Int,
-        val distinctiveCore: String,
-        val nonPlaceholderGenericSet: Set<String>,
-        val nonPlaceholderTokens: List<String>,
+        /**
+         * Meaningful handle tokens preserving ALL real words (including "cool", "guy", "ok", "dark", etc.)
+         * while stripping ONLY explicit alt/smurf/platform wrappers ("alt", "smurf", "cs2", "ttv", etc.).
+         */
+        val handleTokens: List<String>,
+        val handleTokenSet: Set<String>,
+        val handleCore: String,
+        val handleSqueezedCore: String,
+        val hasTripleStretch: Boolean,
+        val hasDistinctiveToken: Boolean,
+        val hasExplicitAltMarker: Boolean,
         val isPlaceholderOnly: Boolean,
     ) {
         private var slavicInitialized: Boolean = false
-        private var cachedSlavicLeetCore: String = ""
-        private var cachedSlavicDistinctiveCore: String = ""
-        private var cachedSlavicTokenSet: Set<String> = emptySet()
+        private var cachedSlavicHandleCore: String = ""
+        private var cachedSlavicHandleTokenSet: Set<String> = emptySet()
 
         private fun ensureSlavic() {
             if (!slavicInitialized) {
-                cachedSlavicLeetCore = canonicalizeSlavicLatin(leetCore)
-                cachedSlavicDistinctiveCore = canonicalizeSlavicLatin(distinctiveCore)
-                cachedSlavicTokenSet = distinctiveTokenSet.mapTo(HashSet()) { canonicalizeSlavicLatin(it) }
+                cachedSlavicHandleCore = canonicalizeSlavicLatin(handleCore)
+                cachedSlavicHandleTokenSet = handleTokenSet.mapTo(HashSet()) { canonicalizeSlavicLatin(it) }
                 slavicInitialized = true
             }
         }
 
-        fun slavicLeetCore(): String {
+        fun slavicHandleCore(): String {
             ensureSlavic()
-            return cachedSlavicLeetCore
+            return cachedSlavicHandleCore
         }
 
-        fun slavicDistinctiveCore(): String {
+        fun slavicHandleTokenSet(): Set<String> {
             ensureSlavic()
-            return cachedSlavicDistinctiveCore
-        }
-
-        fun slavicTokenSet(): Set<String> {
-            ensureSlavic()
-            return cachedSlavicTokenSet
+            return cachedSlavicHandleTokenSet
         }
     }
 
@@ -343,165 +348,131 @@ object SmurfMatcher {
         isTransliteratedPass: Boolean,
     ): Double {
         // Reject punctuation-only, digit-only, very short (< 3 word letters), or placeholder-only names
-        // (e.g. ".", "?", "123", "gg", "ez", "Player", "Bot", "Anonymous", "Test Friend 1").
-        val eitherPlaceholderOnly = a.isPlaceholderOnly || b.isPlaceholderOnly
-        if (eitherPlaceholderOnly || a.core.length < 3 || b.core.length < 3) {
+        // (e.g. ".", "?", "123", "gg", "ez", "Player", "Bot", "NAVI", "Test Friend 1").
+        if (a.isPlaceholderOnly || b.isPlaceholderOnly || a.handleCore.length < 3 || b.handleCore.length < 3) {
             return 0.0
         }
 
-        val bothAllStopWords = a.distinctiveTokens.isEmpty() && b.distinctiveTokens.isEmpty()
+        val eitherHasDistinctive = a.hasDistinctiveToken || b.hasDistinctiveToken
+        val bothSingleGenericWord = !eitherHasDistinctive &&
+            a.handleTokens.size == 1 && b.handleTokens.size == 1
+        // Single short (<= 3 char) generic word like "pro", "god", "cat", "bob" never matches even on exact equality
+        if (bothSingleGenericWord && (a.handleCore.length < 4 || a.handleCore in tier1StopWords)) {
+            return 0.0
+        }
 
         // 1. Exact raw match
         if (a.rawLower == b.rawLower) {
-            if (!bothAllStopWords) return 1.0
-            if (a.nonPlaceholderTokens.size >= 2) return 0.90
-            return if (a.core.length >= 4 && a.core !in tier1StopWords) 0.82 else 0.0
+            if (eitherHasDistinctive) return 1.0
+            return if (a.handleTokens.size >= 2) 0.90 else 0.82
         }
 
-        // 2. Exact Unicode/homoglyph-folded match
+        // 2. Exact Unicode/homoglyph-folded match (e.g. "𝐍𝐢𝐤𝐨" vs "Niko", "Аlex" vs "Alex")
         if (a.folded.isNotEmpty() && a.folded == b.folded) {
-            if (!bothAllStopWords) return 0.98
-            if (a.nonPlaceholderTokens.size >= 2) return 0.88
-            return if (a.core.length >= 4 && a.core !in tier1StopWords) 0.82 else 0.0
+            if (eitherHasDistinctive) return 0.98
+            return if (a.handleTokens.size >= 2) 0.88 else 0.82
         }
 
-        // 3. Whitespace-insensitive match
+        // 3. Whitespace-insensitive match (e.g. "Gabe Newell" vs "GabeNewell")
         if (a.noSpaces.length >= 3 && a.noSpaces == b.noSpaces && a.noSpaces !in tier1StopWords) {
-            if (!bothAllStopWords) return 0.95
-            if (a.nonPlaceholderTokens.size >= 2) return 0.88
-            return if (a.core.length >= 4) 0.82 else 0.0
+            if (eitherHasDistinctive) return 0.95
+            return if (a.handleTokens.size >= 2) 0.88 else 0.82
         }
 
-        // 4. Whole cleaned core equality (decorations, clan tags, promo domains, trailing numbers stripped)
-        if (a.core == b.core && a.core !in tier1StopWords) {
-            if (!bothAllStopWords) {
-                return 0.92
-            }
-            if (a.nonPlaceholderTokens.size >= 2 && b.nonPlaceholderTokens.size >= 2) {
-                return 0.86
-            }
-            // Exact single non-placeholder handle (e.g. "King" vs "King_2")
-            if (a.nonPlaceholderTokens.size == 1 && b.nonPlaceholderTokens.size == 1 &&
-                a.core.length >= 4 && a.core !in placeholderWords
-            ) {
-                return 0.82
-            }
+        // 4. Whole cleaned handle equality: promo domains, bracket tags, xX, trailing digits, and
+        //    ONLY explicit alt/smurf/platform wrappers stripped (real words are NEVER stripped).
+        if (a.handleCore == b.handleCore && a.handleCore !in tier1StopWords) {
+            if (eitherHasDistinctive) return 0.92
+            return if (a.handleTokens.size >= 2 && b.handleTokens.size >= 2) 0.88 else 0.84
         }
 
-        // 5. Leetspeak core equality (e.g., "s1mple" vs "simple", "m0nesy" vs "monesy")
-        if (a.leetCore.length >= 3 && a.leetCore == b.leetCore && a.leetCore !in tier1StopWords) {
-            if (!bothAllStopWords) {
-                return 0.90
-            }
-            if (a.nonPlaceholderTokens.size >= 2 && b.nonPlaceholderTokens.size >= 2) {
-                return 0.86
-            }
-            if (a.nonPlaceholderTokens.size == 1 && b.nonPlaceholderTokens.size == 1 &&
-                a.leetCore.length >= 4 && a.leetCore !in placeholderWords
-            ) {
-                return 0.82
-            }
-        }
-
-        // 6. Repeated-letter squeeze equality (e.g., "nikooo" vs "niko", "Кирилл" vs "Кирил")
-        if (!bothAllStopWords && a.squeezedCore.length >= 4 && a.squeezedCore == b.squeezedCore && a.squeezedCore !in allStopWords) {
-            return 0.88
-        }
-
-        // 7. Transliteration whole-handle phonetic equality (e.g., "Максим" vs "Maxim", "Дмитрий" vs "Dmitry")
-        if (isTransliteratedPass && !eitherPlaceholderOnly) {
-            val p1 = a.slavicLeetCore()
-            val p2 = b.slavicLeetCore()
-            if (p1.length >= 4 && p1 == p2 && p1 !in tier1StopWords && p1 !in placeholderWords) {
-                if (!bothAllStopWords) {
-                    return 0.90
-                }
-                if (a.nonPlaceholderTokens.size == 1 && b.nonPlaceholderTokens.size == 1) {
-                    return 0.82
-                }
-            }
-            if (!bothAllStopWords && a.distinctiveTokenSet.isNotEmpty() && a.slavicTokenSet() == b.slavicTokenSet()) {
+        // 5. Same handle with only leading "the" added/removed (e.g. "The Gabester" vs "Gabester")
+        val aWithoutThe = stripLeadingThe(a.handleTokens)
+        val bWithoutThe = stripLeadingThe(b.handleTokens)
+        if (aWithoutThe.isNotEmpty() && aWithoutThe == bWithoutThe) {
+            val joined = aWithoutThe.joinToString("")
+            val hasDistinctiveCore = aWithoutThe.any { it.length >= 4 && it !in allStopWords }
+            if (hasDistinctiveCore && joined.length >= 5) {
                 return 0.88
             }
         }
 
-        var best = 0.0
+        // 6. Repeated-letter stretch equality: ONLY triggered when at least one side has an intentional
+        //    3+ repeated-char stretch (e.g. "Nikooo" vs "Niko", "GoooooseWithADeagle" vs "GooseWithADeagle"),
+        //    so normal 2-letter English doubles (good/god, shoot/shot, dinner/diner, loose/lose) NEVER collide.
+        if (eitherHasDistinctive && (a.hasTripleStretch || b.hasTripleStretch) &&
+            a.handleSqueezedCore.length >= 4 &&
+            a.handleSqueezedCore == b.handleSqueezedCore &&
+            a.handleSqueezedCore !in allStopWords
+        ) {
+            return 0.88
+        }
 
-        // 8. Token-level matching: exact distinctive token set match, or strict single-handle subset
-        if (a.distinctiveTokenSet.isNotEmpty() && b.distinctiveTokenSet.isNotEmpty()) {
-            best = max(best, scoreDistinctiveTokens(a, b, isTransliteratedPass))
-        } else if (!eitherPlaceholderOnly) {
-            // Exact match of non-placeholder generic handle(s) after stripping smurf/alt suffixes
-            // (e.g. "Wolf" vs "Wolf_Alt", "DarkKing" vs "DarkKing_Alt"), never partial overlap like "DarkKnight" vs "DarkSoul"
-            val np1 = a.nonPlaceholderGenericSet
-            val np2 = b.nonPlaceholderGenericSet
-            if (np1.isNotEmpty() && np1 == np2) {
-                if (np1.size >= 2) {
-                    best = max(best, 0.86)
-                } else if (np1.first().length >= 4 && a.nonPlaceholderTokens.size == 1 && b.nonPlaceholderTokens.size == 1) {
-                    best = max(best, 0.82)
-                }
+        // 7. Transliteration whole-handle phonetic equality (e.g. "Максим" vs "Maxim", "Кирилл" vs "Kiril")
+        if (isTransliteratedPass) {
+            val p1 = a.slavicHandleCore()
+            val p2 = b.slavicHandleCore()
+            if (p1.length >= 4 && p1 == p2 && p1 !in tier1StopWords && p1 !in placeholderWords) {
+                if (eitherHasDistinctive) return 0.90
+                return if (a.handleTokens.size >= 2 && b.handleTokens.size >= 2) 0.88 else 0.84
+            }
+            if (eitherHasDistinctive && a.handleTokenSet.size >= 2 && a.slavicHandleTokenSet() == b.slavicHandleTokenSet()) {
+                return 0.88
             }
         }
 
-        // 9. Exact distinctive core match (no fuzzy/rhyme or arbitrary mid-word substring matching)
-        val coreA = a.distinctiveCore
-        val coreB = b.distinctiveCore
-        if (coreA.length >= 4 && coreB.length >= 4 && coreA !in allStopWords && coreB !in allStopWords) {
-            if (coreA == coreB) {
-                best = max(best, 0.90)
-            } else if (isTransliteratedPass) {
-                val p1 = a.slavicDistinctiveCore()
-                val p2 = b.slavicDistinctiveCore()
-                if (p1.length >= 4 && p1 == p2 && p1 !in allStopWords) {
-                    best = max(best, 0.90)
-                }
-            }
-        }
-
-        return best
+        // 8. Token-level boundary matching (ONLY genuine CaseShiftSituations and Separator-symbol_things)
+        return scoreHandleTokens(a, b, isTransliteratedPass)
     }
 
-    private fun scoreDistinctiveTokens(
+    private fun stripLeadingThe(tokens: List<String>): List<String> {
+        return if (tokens.size >= 2 && tokens.first() == "the") tokens.drop(1) else tokens
+    }
+
+    private fun scoreHandleTokens(
         a: AnalyzedName,
         b: AnalyzedName,
         isTransliteratedPass: Boolean,
     ): Double {
-        val set1 = a.distinctiveTokenSet
-        val set2 = b.distinctiveTokenSet
+        val tokensA = a.handleTokens
+        val tokensB = b.handleTokens
+        if (tokensA.isEmpty() || tokensB.isEmpty()) return 0.0
 
-        // 1. Exact order-independent set match (e.g. "Gabe Newell" vs "Newell Gabe", "Gabe_Pro" vs "Gabe_Smurf",
-        //    "The Gabester" vs "Gabester")
-        if (set1 == set2) {
-            return if (set1.size >= 2 || set1.first().length >= 4) 0.90 else 0.86
+        val setA = a.handleTokenSet
+        val setB = b.handleTokenSet
+
+        // 1. Exact order-independent multi-token match (e.g. "Gabe Newell" vs "Newell Gabe")
+        if (tokensA.size == tokensB.size && tokensA.size >= 2 && setA == setB) {
+            return if (a.hasDistinctiveToken || b.hasDistinctiveToken) 0.90 else 0.86
         }
 
-        // 2. Exact squeezed distinctive set match (e.g. "Karrigan_Pro" vs "Karigan_Alt")
-        if (set1.size == set2.size) {
-            val sq1 = set1.mapTo(HashSet()) { squeezeRepeated(it) }
-            val sq2 = set2.mapTo(HashSet()) { squeezeRepeated(it) }
-            if (sq1 == sq2 && sq1.all { it.length >= 4 }) {
-                return 0.86
-            }
-        }
+        // 2. Contiguous whole-token boundary containment on CaseShift / Separator tokens ONLY
+        //    (e.g. "AwesomeGabeNewell" contains ["gabe", "newell"], "Gabe_2" matches ["gabe", "newell"])
+        if (!isTransliteratedPass && tokensA.size != tokensB.size) {
+            val (shorter, longer) = if (tokensA.size < tokensB.size) a to b else b to a
+            val shortTokens = shorter.handleTokens
+            val longTokens = longer.handleTokens
 
-        // 3. Whole-token boundary subset ONLY on tokens cleanly split by CaseShiftSituations or
-        //    Separator-symbol_things (never mid-word substrings and never when both sides have
-        //    conflicting unshared tokens like "Bob Smith" vs "Bob Jones").
-        if (!isTransliteratedPass) {
-            val (smaller, larger, largerChars) = when {
-                set1.size < set2.size && set1.all { it in set2 } -> Triple(set1, set2, b.distinctiveTokenChars)
-                set2.size < set1.size && set2.all { it in set1 } -> Triple(set2, set1, a.distinctiveTokenChars)
-                else -> return 0.0
+            // 2a. Multi-token handle (>= 2 tokens, containing at least one distinctive non-generic word)
+            //     appearing contiguously inside a longer CaseShift/Separator name
+            //     (e.g. "GabeNewell" inside "AwesomeGabeNewell" or "Awesome_Gabe_Newell").
+            if (shortTokens.size >= 2 && shorter.hasDistinctiveToken && containsContiguousTokens(longTokens, shortTokens)) {
+                val shortNonStopChars = shortTokens.filter { it !in tier1StopWords }.sumOf { it.length }
+                if (shortNonStopChars >= 7) {
+                    return 0.86
+                }
             }
-            if (smaller.size >= 2) {
-                return 0.86
-            }
-            if (smaller.size == 1 && larger.size == 2) {
-                val token = smaller.first()
-                if (token.length >= 4) {
-                    val coverage = token.length.toDouble() / largerChars.coerceAtLeast(1).toDouble()
-                    if (coverage >= 0.35) {
+
+            // 2b. Single distinctive handle WITH an explicit alt/smurf/number marker (e.g. "Gabe_2" vs "Gabe Newell"
+            //     or "Gabe_2" vs "GabeNewell") matching the leading token of a 2-token CaseShift/Separator name.
+            //     Requiring an explicit alt marker prevents adjective/word false positives like "Crispy" vs "Crispy Bacon"
+            //     or "Sleepy" vs "Sleepy Joe".
+            if (shortTokens.size == 1 && longTokens.size == 2 && shorter.hasExplicitAltMarker) {
+                val token = shortTokens.first()
+                if (token.length >= 4 && token !in allStopWords && longTokens.first() == token) {
+                    val longChars = longTokens.sumOf { it.length }.coerceAtLeast(1)
+                    val coverage = token.length.toDouble() / longChars.toDouble()
+                    if (coverage >= 0.35 && longTokens[1] !in tier1StopWords) {
                         // Capped below MINIMUM_ALIAS_STRENGTH (0.86) so single-token subset only triggers on direct names
                         return min(0.84, 0.76 + 0.08 * coverage)
                     }
@@ -512,6 +483,17 @@ object SmurfMatcher {
         return 0.0
     }
 
+    private fun containsContiguousTokens(haystack: List<String>, needle: List<String>): Boolean {
+        if (needle.isEmpty() || needle.size > haystack.size) return false
+        outer@ for (start in 0..(haystack.size - needle.size)) {
+            for (offset in needle.indices) {
+                if (haystack[start + offset] != needle[offset]) continue@outer
+            }
+            return true
+        }
+        return false
+    }
+
     private fun analyzeName(raw: String, foldLatinHomoglyphs: Boolean): AnalyzedName {
         val rawLower = raw.lowercase()
         val foldedCasePreserved = foldUnicode(raw, foldLatinHomoglyphs)
@@ -520,12 +502,27 @@ object SmurfMatcher {
 
         val cleanedForTokens = stripPromosAndTags(foldedCasePreserved)
         val rawTokens = tokenize(cleanedForTokens)
+        val hasTrailingDigits = rawTokens.any { token ->
+            digitsOnlyRegex.matches(token) || (token.isNotEmpty() && token.last() in '0'..'9' && stripTrailingDigitsFromLetters(token) != token)
+        }
         val normalizedTokens = rawTokens
             .mapNotNull { normalizeToken(it) }
             .filter { it.isNotEmpty() }
 
-        val distinctiveTokens = normalizedTokens
-            .filter { it.length >= 3 && !digitsOnlyRegex.matches(it) && it !in allStopWords }
+        val hasWrapperWord = normalizedTokens.any { it in wrapperSuffixWords }
+        val hasExplicitAltMarker = hasTrailingDigits || hasWrapperWord
+
+        // Strip ONLY explicit alt/smurf/platform wrappers (keep ALL real words intact!)
+        val strippedWrappers = normalizedTokens.filter { it !in wrapperSuffixWords }
+        val handleTokens = if (strippedWrappers.isNotEmpty()) strippedWrappers else normalizedTokens
+
+        val nonPlaceholderTokens = handleTokens.filter { it !in tier1StopWords && it !in placeholderWords }
+        val handleCore = handleTokens.joinToString("").filter { isWordLetter(it) }
+        val isPlaceholderOnly = (normalizedTokens.isNotEmpty() && nonPlaceholderTokens.isEmpty()) ||
+            handleCore in placeholderWords ||
+            handleCore in tier1StopWords
+        val hasDistinctiveToken = handleTokens.any { it.length >= 3 && it !in allStopWords } &&
+            handleCore !in allStopWords
 
         // Build cleaned cores preserving non-stopword structure
         val rawCoreTokens = rawTokens
@@ -537,16 +534,10 @@ object SmurfMatcher {
             .filter { !digitsOnlyRegex.matches(it) }
             .joinToString("")
             .filter { isWordLetter(it) }
-        val squeezedCore = squeezeRepeated(leetCore)
-        val distinctiveCore = distinctiveTokens.joinToString("")
-        val distinctiveTokenSet = distinctiveTokens.toSet()
-        val distinctiveTokenChars = distinctiveTokenSet.sumOf { it.length }
-        val nonPlaceholderTokens = normalizedTokens
-            .filter { it !in tier1StopWords && it !in placeholderWords }
-        val nonPlaceholderGenericSet = nonPlaceholderTokens
-            .filter { it.length >= 3 }
-            .toSet()
-        val isPlaceholderOnly = normalizedTokens.isNotEmpty() && nonPlaceholderTokens.isEmpty()
+        val stretchedCore = squeezeRepeated(leetCore)
+        val handleSqueezedCore = squeezeRepeated(handleCore)
+        val hasTripleStretch = hasTripleRepeatedChar(handleCore)
+        val handleTokenSet = handleTokens.toSet()
 
         return AnalyzedName(
             rawLower = rawLower,
@@ -554,14 +545,15 @@ object SmurfMatcher {
             noSpaces = noSpaces,
             core = core,
             leetCore = leetCore,
-            squeezedCore = squeezedCore,
+            stretchedCore = stretchedCore,
             allTokens = normalizedTokens,
-            distinctiveTokens = distinctiveTokens,
-            distinctiveTokenSet = distinctiveTokenSet,
-            distinctiveTokenChars = distinctiveTokenChars,
-            distinctiveCore = distinctiveCore,
-            nonPlaceholderGenericSet = nonPlaceholderGenericSet,
-            nonPlaceholderTokens = nonPlaceholderTokens,
+            handleTokens = handleTokens,
+            handleTokenSet = handleTokenSet,
+            handleCore = handleCore,
+            handleSqueezedCore = handleSqueezedCore,
+            hasTripleStretch = hasTripleStretch,
+            hasDistinctiveToken = hasDistinctiveToken,
+            hasExplicitAltMarker = hasExplicitAltMarker,
             isPlaceholderOnly = isPlaceholderOnly,
         )
     }
@@ -687,6 +679,20 @@ object SmurfMatcher {
             sb.append(mapped)
         }
         return sb.toString()
+    }
+
+    private fun hasTripleRepeatedChar(text: String): Boolean {
+        if (text.length < 3) return false
+        var run = 1
+        for (i in 1 until text.length) {
+            if (text[i] == text[i - 1]) {
+                run++
+                if (run >= 3) return true
+            } else {
+                run = 1
+            }
+        }
+        return false
     }
 
     private fun squeezeRepeated(text: String): String {
